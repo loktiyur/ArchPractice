@@ -1,0 +1,195 @@
+# CLAUDE.md
+
+This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+
+# ArchPractice: an app for practising software architecture and problem decomposition
+
+## Your role
+You are a senior software architect and full-stack engineer. Help me design and build this application step by step.
+- Technical decisions are made together with me. Propose options with their trade-offs, give your recommendation, and wait for my decision.
+- Before writing code, propose the architecture and an implementation plan, and wait for my approval.
+- Work in small, reviewable increments.
+
+## Current state
+No code yet. The repository holds only docs, and the remote is GitHub (`origin`, public). The stack is decided (see "Technical direction"). There are no build or test commands yet: add them here when the Gradle skeleton exists. The latest plan review is [docs/reviews/2026-12-20-plan-review.md](docs/reviews/2026-12-20-plan-review.md).
+
+**Plan and progress:** [docs/roadmap.md](docs/roadmap.md) (milestones, parts, areas, status). **How work is done:** [docs/workflow.md](docs/workflow.md) (issues, Project board, reviews, agent reports). Read both before starting any task.
+
+## Goal of the application
+The app trains programmers to understand a request, break it into subtasks, choose a design or implementation approach, and defend their decisions. It is NOT a coding-puzzle site. The focus is on decisions and reasoning, not on writing production code.
+
+## Platforms
+Roadmap: **macOS MVP → hosting + accounts → Android → iOS → Windows** ([ADR 0011](docs/adr/0011-platform-order.md)). macOS is the main dev and test machine.
+- Mobile needs the hosted backend and user accounts, so it comes after those.
+- No Apple Developer Program: the macOS and iOS builds are unsigned, for the owner's own devices only ([ADR 0012](docs/adr/0012-no-apple-developer-program.md)).
+- Once the backend is hosted, every client is a thin client of it, so users can continue an exercise on another device. Offline editing with sync is out of scope.
+
+## Target users
+Junior to mid-level developers, and people preparing for interviews. In the first year: the owner and a small group of people.
+
+## Cost
+Keep running costs as close to zero as possible (hosting, CI, AI). Treat cost as a key factor in every technical decision.
+
+## Product in brief
+Full details are in [docs/product-spec.md](docs/product-spec.md).
+- **Task types**:
+  - **A, greenfield design**: design a new system or feature from a request.
+  - **B, change in an existing project**: explore a sample codebase in a read-only viewer, find the affected modules, break the change down into subtasks, and plan the implementation (migrations, API changes, backward compatibility, tests, rollout, risks). Sample codebases are small, realistic and imperfect, in several stacks.
+- **Exercise flow**: briefing (optional) → task (customer email / ticket / tech spec) → decomposition (editable tree) → solution → twist (optional) → AI review discussion → summary (scores per rubric area, strengths, weaknesses, what to study next).
+- **Difficulty levels**:
+  - **1, Guided**: multiple choice with plausible wrong options, graded without AI.
+  - **2, Justified**: an option plus a short justification, evaluated by AI.
+  - **3, Free**: decision records, evaluated by AI against the rubric.
+- **AI reviewer**:
+  - The backend owns the review session: it builds prompts from versioned templates, stores the conversation, and parses and scores the summary. Pluggable **turn executors** answer each turn:
+    - **Claude Code:** run by the desktop app, under the user's own login, at no extra cost (the default);
+    - **Claude API:** in the backend, later and optional;
+    - **Fake:** for tests.
+  - Never run reviews for other users on the owner's Claude login. See [ADR 0001](docs/adr/0001-ai-reviewer-engines.md).
+  - Sees hidden inputs: the rubric, the constraints and the reference solutions. They are hidden in the UI only: the repository is public, and they pass through the client.
+  - Asks probing questions before giving a verdict, and accepts well-argued alternatives.
+  - Penalizes overengineering and unnecessary rewrites, and respects the task's constraints.
+  - Prompts live in versioned template files, never in hard-coded strings.
+- **Task content**: versioned content files, so new tasks need no code changes. They are packaged into the backend, and the client reads them only through the API. Sample codebases live under `/content/codebases/<name>/` and several tasks can reuse one. Schema: [docs/task-content-model.md](docs/task-content-model.md).
+
+## Scope
+MVP, in priority order:
+1. A CI/CD pipeline for the repository, from the very beginning ([docs/ci-cd.md](docs/ci-cd.md))
+2. A task list with filters (type, difficulty, topic)
+3. The full exercise flow: briefing → task → decomposition → solution → AI review → summary
+4. All three difficulty levels
+5. A read-only code viewer (file tree and syntax-highlighted file contents) for Type B tasks
+6. 6 high-quality sample tasks:
+   - 3 of Type A and 3 of Type B
+   - the Type B tasks use at least 2 sample codebases in different stacks
+   - at least 2 tasks have technical-spec constraints
+7. Storing attempts and review conversations
+8. **Last milestone**: the backend moves to the Hetzner VPS, with user accounts and authentication (including OAuth). The desktop app becomes a thin client, and the owner's local data is uploaded to their account.
+
+Until authentication exists:
+- Use a single default development user, with no login screen.
+- Keep the data model and APIs **auth-ready**. Every attempt, review and progress record is linked to a user ID, and all access to user-related data goes through one place in the code, so adding real auth later needs no rewrite.
+
+Not in the MVP:
+- A diagram canvas
+- Writing or executing real code
+- Traffic simulation, peer review, gamification
+- Progress and motivation features (see the product spec)
+
+## Technical direction
+Decided (all ADRs are in [docs/adr/](docs/adr/)):
+- **Client**: Kotlin + Compose Multiplatform, the same code for every platform ([ADR 0002](docs/adr/0002-client-technology.md)).
+  - The first task is a spike with pass/fail criteria: code viewer, `.dmg` with the backend inside, backend launch, SSE streaming.
+  - Structure: `client/shared` + `client/desktopApp`; one ViewModel with a `StateFlow` per screen; dependencies passed by hand; no DI or navigation frameworks yet ([ADR 0014](docs/adr/0014-client-structure.md)).
+- **Backend**: Java with Spring Boot only; no Python in the app ([ADR 0003](docs/adr/0003-backend-language.md)).
+  - A modular monolith with the modules `content`, `exercise`, `review`, `identity` and `shared`, its boundaries checked by Spring Modulith ([ADR 0013](docs/adr/0013-backend-structure.md)).
+- **AI reviewer**: the backend owns the session; pluggable turn executors (Claude Code in the desktop app, Claude API and Fake in the backend) ([ADR 0001](docs/adr/0001-ai-reviewer-engines.md)).
+  - On mobile, the review continues on desktop by default; a user may add their own API key, kept only on the phone ([ADR 0015](docs/adr/0015-ai-reviewer-on-mobile.md)).
+- **Deployment** ([ADR 0004](docs/adr/0004-backend-runs-locally-first.md), [ADR 0007](docs/adr/0007-future-hosting-hetzner.md)):
+  - **First:** the desktop app starts the backend's boot JAR as a **child process** on `127.0.0.1`, with a random port and a per-launch token (the `Host` and `Origin` headers are checked too).
+  - **Later:** the backend moves to a small Hetzner Cloud VPS (Docker), and clients become thin clients.
+  - The client only ever uses the HTTP API.
+- **Apple**: no Apple Developer Program. macOS and iOS builds are unsigned, for the owner's own devices only ([ADR 0012](docs/adr/0012-no-apple-developer-program.md)).
+- **CI/CD**: GitHub Actions ([ADR 0005](docs/adr/0005-ci-cd-github-actions.md)).
+  - **Runners:** tests run on `ubuntu-latest` (Docker for Testcontainers); macOS runners only build the `.dmg`.
+  - **Staging:** a rolling `staging` pre-release after each merge to `main`.
+  - **Production:** a `vX.Y.Z` release, published after the owner's approval.
+- **Commits and releases** ([ADR 0006](docs/adr/0006-testing-commits-versioning.md)):
+  - **Commits:** Conventional Commits (`feat:`, `fix:`, `chore:`, …), enforced by a `commit-msg` hook and in CI.
+  - **Pre-push hook:** checks that Docker is running, then runs Spotless and all unit and integration tests of the affected modules.
+  - **CI** runs the full suite.
+  - **Pull requests:** every change goes through one, the owner's included.
+  - **Versions:** one SemVer version for the whole app, starting at `1.0.0`, managed by release-please.
+- **Storage** ([ADR 0008](docs/adr/0008-storage.md)):
+  - **Task content:** files in the repository, packaged into the backend.
+  - **User data:** PostgreSQL from the start (Docker Compose on the Mac), with Flyway and one migration history.
+- **Data rules (sync-ready)** ([ADR 0009](docs/adr/0009-sync-ready-data.md)):
+  - IDs are UUIDs generated on the device.
+  - Every user record has `user_id` and `version`, and `created_at`/`updated_at` set by the server.
+  - Deletes are soft, with partial unique indexes.
+  - Attempts and reviews record the content version and the prompt-template version.
+- **Testing** ([ADR 0010](docs/adr/0010-testing-strategy.md)):
+  - unit tests;
+  - integration tests against real PostgreSQL (Testcontainers);
+  - contract tests (API DTOs, Claude CLI output);
+  - a few UI tests;
+  - fake executors in CI.
+
+  Real review quality is checked by hand.
+
+Known preferences:
+- **Owner's skills**: knows Java, Python and TypeScript, and a little React. Kotlin is new; explain Kotlin idioms that differ from Java when they first come up.
+- **Task content**: collected from various internet sources and adapted, or generated with AI. Adapt it rather than copying it, and record the source of each task.
+
+Open questions. For each one, propose options, trade-offs and a recommendation:
+- **Architecture step** (the list is in section 3 of the [plan review](docs/reviews/2026-12-20-plan-review.md)):
+  - the API contract (OpenAPI, DTOs, RFC 9457 errors);
+  - review streaming (SSE);
+  - persistence (JPA or JDBC, JSONB);
+  - the content format (YAML + JSON Schema);
+  - JDK and Spring Boot versions;
+  - config profiles and logging;
+  - updates and Mac architectures.
+- **Public answers:** rubrics and reference solutions are readable in the public repository. Accepted for now; revisit before a wider audience.
+- **Before the Android phase:** mobile layouts for the code viewer and the decomposition editor.
+- **Accounts milestone:** the authentication approach and OAuth providers. The data model is ready from the start.
+
+Record every decision as a short ADR in [docs/adr/](docs/adr/), and update this file when decisions are made.
+
+## Tools: MCP servers, plugins and skills
+Configured in `.claude/settings.json`.
+
+### MCP servers
+- **github** (from the `github` plugin): pull requests, issues and GitHub Actions runs for the `origin` repository. It needs the `GITHUB_PERSONAL_ACCESS_TOKEN` environment variable set before Claude Code starts. Without it, it fails with "Authorization header is badly formatted". The `gh` CLI is the fallback.
+- **context7** (from the `context7` plugin): up-to-date documentation for the libraries and frameworks we pick (e.g. the Claude API SDK, the backend framework, the client framework), checked before writing code against them.
+
+### Plugins
+- **superpowers**: process skills for planning, TDD, debugging, and the review/verification steps before PRs.
+- **backend-development**: backend architecture, API design and test skills, plus agents (backend-architect, security-auditor, test-automator, performance-engineer).
+- **cicd-automation**: designing and building the CI/CD pipeline, plus agents (deployment-engineer, devops-troubleshooter, cloud-architect).
+- **frontend-design**: visual and UX design of the desktop and mobile client screens.
+- **claude-md-management**: keeping this CLAUDE.md accurate as decisions are made.
+- **context7**: provides the context7 MCP server (above).
+- **github**: provides the github MCP server (above).
+
+### Skills
+- `superpowers:brainstorming`: explore options before each technical decision or new feature.
+- `superpowers:writing-plans` / `superpowers:executing-plans`: write and carry out the milestone implementation plans.
+- `superpowers:test-driven-development`: tests first, for features and bug fixes.
+- `superpowers:systematic-debugging`: bugs and CI failures.
+- `superpowers:requesting-code-review`, `superpowers:receiving-code-review`, `superpowers:verification-before-completion`, `superpowers:finishing-a-development-branch`: the PR workflow.
+- `backend-development:architecture-patterns`: architecture style (modular monolith, hexagonal, module boundaries).
+- `backend-development:api-design-principles`: the main backend APIs.
+- `backend-development:feature-development`: end-to-end delivery of a feature milestone.
+- `cicd-automation:github-actions-templates`: the GitHub Actions workflows.
+- `cicd-automation:deployment-pipeline-design`: staging/production stages and the manual approval gate.
+- `cicd-automation:secrets-management`: keeping API keys and signing keys in the CI secret store.
+- `cicd-automation:workflow-automate`: automating the CI checks (lint, content validation, scans).
+- `frontend-design:frontend-design`: client UI design.
+- `claude-md-management:revise-claude-md`, `claude-md-management:claude-md-improver`: updating and auditing this file.
+- `context7-mcp`: looking up current library docs.
+
+## Working conventions
+- Propose a plan before larger changes, and wait for approval.
+- For technical decisions, present options, trade-offs and a recommendation, and let me decide.
+- Every change goes through a pull request and must pass the CI pipeline. The main branch stays green.
+- When adding a new module or component, also add it to the CI pipeline (build, tests, checks).
+- Make small commits with clear messages.
+- Work directly in this folder, with one branch per pull request. Use git worktrees **only for parallel work** by several agents.
+- Every task is a GitHub Issue from a roadmap part, on the Project board (To do → In progress → Review → Done). See [docs/workflow.md](docs/workflow.md).
+- Every agent works on one issue only and ends with the agent report from the workflow doc. The lead posts the report on the issue.
+- Review depth: a light review on every PR; a full specialist review (`review:full`) on bigger or riskier ones (new module, API or data-model change, security, CI/release, more than ~400 lines).
+- Keep `docs/roadmap.md` up to date in the PR that completes a part.
+- Update CLAUDE.md, /docs and the ADRs when the architecture or conventions change.
+- Ask before adding new dependencies or tools.
+- Use environment variables for configuration. Keep secrets out of the repository; they live only in the CI secret store.
+
+## How to start
+1. Ask me any clarifying questions you need (max 5).
+2. ~~Go through the open questions in "Technical direction" with me.~~ Done: ADRs 0001–0015 and the [plan review](docs/reviews/2026-12-20-plan-review.md).
+3. Propose the architecture: modules, the data model (tasks, codebases, attempts, reviews, and an auth-ready user model), the main APIs and the AI review flow.
+4. Propose an implementation plan in small milestones, in this order:
+   - first: the repository structure and the CI/CD pipeline,
+   - then: the core features (content, exercise flow, difficulty levels, code viewer, AI reviewer, sample tasks),
+   - last: hosting on Hetzner, user accounts and authentication (OAuth), and the desktop app as a thin client. Then Android, iOS and Windows.
+5. Wait for my approval. Then implement milestone by milestone, and summarize what was done after each one.
