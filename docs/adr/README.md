@@ -26,3 +26,4 @@ When a decision changes, add a new ADR that supersedes the old one, and mark the
 - [0013: Backend structure: a modular monolith](0013-backend-structure.md)
 - [0014: Client structure, kept simple for a Kotlin beginner](0014-client-structure.md)
 - [0015: AI reviewer on mobile: review on desktop by default, own API key optional](0015-ai-reviewer-on-mobile.md)
+- [0016: Persistence with Spring Data JDBC; answers as one JSON document per attempt](0016-persistence-and-answer-storage.md)

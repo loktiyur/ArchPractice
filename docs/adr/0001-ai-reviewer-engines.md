@@ -25,7 +25,7 @@ The first design put the Claude Code engine in the client and the API engine in 
 Option 4.
 
 **The backend's `review` module owns the whole session.** It:
-- builds each turn from the versioned prompt templates: the task, hidden rubric, hidden constraints, reference solutions, relevant codebase files, the user's answers and the conversation so far (a "prompt bundle");
+- builds each turn from the versioned prompt templates: the task (with its visible constraints), the hidden rubric, reference solutions, relevant codebase files, the user's answers and the conversation so far (a "prompt bundle");
 - stores the conversation;
 - at the end, asks for a structured summary (JSON with a schema), validates and parses it, and computes the scores per rubric area. Malformed output gets a retry.
 

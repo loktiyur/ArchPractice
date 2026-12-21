@@ -44,7 +44,7 @@ The sample projects are small but realistic codebases (a few dozen files). They 
 - **Level 3 (Free)**: the user writes their own decomposition and solution with full explanations, as decision records: the decision, alternatives considered, reasons and consequences. For Type B this includes the list of affected files and modules and the change plan. The AI evaluates it against the rubric.
 
 ## AI reviewer behaviour
-- **Inputs**: the task, the hidden rubric, the hidden constraints and 1–3 reference solutions. For Type B, it also gets the codebase and the files and modules a good solution would touch. The UI shows none of this before the review. They are hidden in the UI only, not secret: the repository is public.
+- **Inputs**: the task (including its constraints, which are always visible to the user), the hidden rubric and 1–3 reference solutions. For Type B, it also gets the codebase and the files and modules a good solution would touch. The UI shows none of this before the review. They are hidden in the UI only, not secret: the repository is public.
 - **Review style**: it acts like a senior engineer in a design or code-change review, and asks probing questions before giving a verdict. Examples: "What happens if the payment service is down?", "Why is subtask 3 one unit and not two?", "How do existing orders behave after your migration?", "Which existing tests will break?"
 - **Alternatives**: it challenges weak points, but accepts well-argued alternatives that differ from the reference solutions.
 - **Simplicity**: it penalizes overengineering and, for Type B, unnecessary rewrites. It rewards the simplest safe change that meets the requirements and fits the existing codebase.
