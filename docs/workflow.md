@@ -68,6 +68,6 @@ The lead posts this report as a comment on the issue:
 ```
 
 ## End of a milestone
-- **GitHub Milestone:** a summary comment with what was built, what changed in the plan and the next milestone. The milestone is then closed.
+- **GitHub Milestone:** GitHub milestones can't take comments, so a summary (what was built, what changed in the plan, the next milestone) goes into the milestone's description. The milestone is then closed.
 - **Docs:** the roadmap, `CLAUDE.md` and the ADRs are updated.
 - **Owner sign-off** before the next milestone starts.
