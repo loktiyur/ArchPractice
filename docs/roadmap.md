@@ -1,6 +1,6 @@
 # Roadmap
 
-**Current focus:** M0, the project foundation (docs PR, roadmap, GitHub setup).
+**Current focus:** M1, architecture and detailed plan, starting with M1.1, the data model ([#4](https://github.com/loktiyur/ArchPractice/issues/4)).
 
 This file is the shared plan for the owner, the lead and every agent.
 - **Before starting work, every agent reads:** `CLAUDE.md`, this file and its GitHub issue.
@@ -35,12 +35,12 @@ Every part has an **area**. The area tells an agent which specialist does or rev
 
 ## M0: Project foundation
 **Goal:** agreed docs, the roadmap, and the GitHub setup (labels, milestones, Project board) in place before any code.
-**Status:** in progress
+**Status:** done (2026-12-21)
 
 | Part | Description | Area | Review | Par. | Deps | Status |
 |---|---|---|---|---|---|---|
-| M0.1 ([#1](https://github.com/loktiyur/ArchPractice/issues/1)) | CLAUDE.md, product spec, content model, CI/CD doc, ADRs 0001–0015, plan review | docs | light | | | review |
-| M0.2 ([#2](https://github.com/loktiyur/ArchPractice/issues/2)) | Roadmap, workflow doc, issue/PR templates, CLAUDE.md conventions | docs | light | | M0.1 | review |
+| M0.1 ([#1](https://github.com/loktiyur/ArchPractice/issues/1)) | CLAUDE.md, product spec, content model, CI/CD doc, ADRs 0001–0015, plan review | docs | light | | | done |
+| M0.2 ([#2](https://github.com/loktiyur/ArchPractice/issues/2)) | Roadmap, workflow doc, issue/PR templates, CLAUDE.md conventions | docs | light | | M0.1 | done |
 | M0.3 ([#3](https://github.com/loktiyur/ArchPractice/issues/3)) | GitHub: labels, milestones M0–M9, [Project board](https://github.com/users/loktiyur/projects/2) (To do / In progress / Review / Done) | ci | light | | M0.2 | done |
 
 ## M1: Architecture and detailed plan
