@@ -15,7 +15,7 @@ A solo developer, one Java backend ([ADR 0003](0003-backend-language.md)), and a
 | `exercise` | Attempts, decomposition, solutions, twists, Level 1 grading |
 | `review` | Review sessions and messages, prompt templates, the turn-executor interface and the API/fake executors, summary parsing and scoring ([ADR 0001](0001-ai-reviewer-engines.md)) |
 | `identity` | The current-user provider (the default development user now, real authentication later) |
-| `shared` | IDs, time, the soft-delete base, the error format |
+| `shared` | IDs, time, the error format |
 
 **Allowed dependencies:**
 - `review` → `exercise`, `content`

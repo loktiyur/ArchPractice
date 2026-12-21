@@ -1,6 +1,6 @@
 # Roadmap
 
-**Current focus:** M1, architecture and detailed plan, starting with M1.1, the data model ([#4](https://github.com/loktiyur/ArchPractice/issues/4)).
+**Current focus:** M1, architecture and detailed plan, next: M1.2, the API contract ([#5](https://github.com/loktiyur/ArchPractice/issues/5)).
 
 This file is the shared plan for the owner, the lead and every agent.
 - **Before starting work, every agent reads:** `CLAUDE.md`, this file and its GitHub issue.
@@ -45,11 +45,11 @@ Every part has an **area**. The area tells an agent which specialist does or rev
 
 ## M1: Architecture and detailed plan
 **Goal:** settle the open architecture questions and write the detailed implementation plan, so coding can start without guesswork. Output: `docs/architecture.md`, new ADRs, and issues for M2–M4. Nothing is built.
-**Status:** planned
+**Status:** in progress
 
 | Part | Description | Area | Review | Par. | Deps | Status |
 |---|---|---|---|---|---|---|
-| M1.1 ([#4](https://github.com/loktiyur/ArchPractice/issues/4)) | Data model: tasks, codebases, attempts, decompositions, solutions, review sessions/messages, users (sync-ready rules, ERD, Flyway baseline) | backend | full | | M0 | planned |
+| M1.1 ([#4](https://github.com/loktiyur/ArchPractice/issues/4)) | Data model: tasks, codebases, attempts, decompositions, solutions, review sessions/messages, users (sync-ready rules, ERD, Flyway baseline). Result: [architecture.md §1](architecture.md#1-data-model), ADR 0016 | backend | full | | M0 | done |
 | M1.2 ([#5](https://github.com/loktiyur/ArchPractice/issues/5)) | API contract: endpoints, DTOs, OpenAPI approach, RFC 9457 errors, optimistic locking | backend | full | | M1.1 | planned |
 | M1.3 ([#6](https://github.com/loktiyur/ArchPractice/issues/6)) | Review flow: turn sequence, prompt bundle format, SSE events, summary JSON schema, template versioning | backend | full | | M1.2 | planned |
 | M1.4 ([#7](https://github.com/loktiyur/ArchPractice/issues/7)) | Content format: YAML + JSON Schema, folder layout, `schemaVersion`, codebase snapshot format | content | full | ✓ | M0 | planned |

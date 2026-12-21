@@ -7,7 +7,7 @@ Tasks are stored as versioned content files (YAML + JSON Schema is the lean), so
 - **briefing**: concepts and links
 - **request**: text and format (customer email / ticket / change request / tech spec)
 - **technical constraints**: stack, budget, team, deployment, compliance, downtime
-- **hidden constraints** (optional feature): revealed only if the user asks the right clarifying questions
+- **No hidden constraints:** every constraint is written openly in the task (owner decision, 2026-12-21)
 - **Type B only**: a reference to the sample codebase snapshot, plus the expected affected files and modules
 - **expected decomposition**: the reference subtasks
 - **multiple-choice questions**, with options and explanations (for Levels 1 and 2)

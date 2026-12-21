@@ -46,7 +46,7 @@ Full details are in [docs/product-spec.md](docs/product-spec.md).
     - **Claude API:** in the backend, later and optional;
     - **Fake:** for tests.
   - Never run reviews for other users on the owner's Claude login. See [ADR 0001](docs/adr/0001-ai-reviewer-engines.md).
-  - Sees hidden inputs: the rubric, the constraints and the reference solutions. They are hidden in the UI only: the repository is public, and they pass through the client.
+  - Sees hidden inputs: the rubric and the reference solutions (for Type B, also the files and modules a good solution touches). They are hidden in the UI only: the repository is public, and they pass through the client. All technical constraints are written openly in the task; there are no hidden constraints.
   - Asks probing questions before giving a verdict, and accepts well-argued alternatives.
   - Penalizes overengineering and unnecessary rewrites, and respects the task's constraints.
   - Prompts live in versioned template files, never in hard-coded strings.
@@ -103,10 +103,11 @@ Decided (all ADRs are in [docs/adr/](docs/adr/)):
 - **Storage** ([ADR 0008](docs/adr/0008-storage.md)):
   - **Task content:** files in the repository, packaged into the backend.
   - **User data:** PostgreSQL from the start (Docker Compose on the Mac), with Flyway and one migration history.
+  - **Access and answers** ([ADR 0016](docs/adr/0016-persistence-and-answer-storage.md)): Spring Data JDBC (plus `JdbcClient` for special SQL); a user's answers are one `jsonb` document (`attempt.work`). Data model: [docs/architecture.md](docs/architecture.md#1-data-model).
 - **Data rules (sync-ready)** ([ADR 0009](docs/adr/0009-sync-ready-data.md)):
   - IDs are UUIDs generated on the device.
   - Every user record has `user_id` and `version`, and `created_at`/`updated_at` set by the server.
-  - Deletes are soft, with partial unique indexes.
+  - Deletes are hard, with `ON DELETE CASCADE` (soft deletes dropped; ADR 0009 amended).
   - Attempts and reviews record the content version and the prompt-template version.
 - **Testing** ([ADR 0010](docs/adr/0010-testing-strategy.md)):
   - unit tests;
@@ -125,7 +126,6 @@ Open questions. For each one, propose options, trade-offs and a recommendation:
 - **Architecture step** (the list is in section 3 of the [plan review](docs/reviews/2026-12-20-plan-review.md)):
   - the API contract (OpenAPI, DTOs, RFC 9457 errors);
   - review streaming (SSE);
-  - persistence (JPA or JDBC, JSONB);
   - the content format (YAML + JSON Schema);
   - JDK and Spring Boot versions;
   - config profiles and logging;
