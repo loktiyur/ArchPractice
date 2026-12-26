@@ -70,7 +70,7 @@ Notes:
 - **Desktop log:** `~/Library/Logs/ArchPractice/client.log`, the macOS place for app logs (visible in Console.app). Plain text, rotated by size.
 - **Backend child process:** its stdout and stderr are captured by the launcher. The backend writes its own file, `~/Library/Logs/ArchPractice/backend.log`; the launcher keeps only the last lines of its console output in memory, to show in the "backend failed to start" screen.
 - **Claude Code executor:** logs the command, exit code and duration, not the prompt or the response text.
-- **Library:** SLF4J API with the `slf4j-simple` or Logback binding (decided in the spike; **verify** the smaller option), so the same calls work on every platform later.
+- **Library:** client code logs through a small `AppLog` interface in `shared` ([§5](05-client.md)). On desktop it writes through SLF4J with the `slf4j-simple` or Logback binding (decided in the spike; **verify** the smaller option). Other platforms get their own implementation later, since SLF4J doesn't exist on iOS.
 - A "Show logs" menu item opens the folder. Logs stay on the device; nothing is uploaded.
 
 ## 6.6 Local PostgreSQL (Docker Compose)
