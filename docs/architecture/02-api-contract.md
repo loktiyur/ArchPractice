@@ -76,9 +76,10 @@ Every error response is `application/problem+json`:
 ## 2.6 Endpoints
 All paths are under `/api/v1`. The module column is the backend module that owns the controller ([ADR 0013](../adr/0013-backend-structure.md)).
 
+**The launcher's readiness check is Spring Actuator's `GET /actuator/health`,** outside `/api/v1`, as in [ADR 0004](../adr/0004-backend-runs-locally-first.md). Only the `health` endpoint is exposed, and it needs the token too.
+
 | Method and path | Module | Purpose |
 |---|---|---|
-| `GET /health` | shared | The launcher's readiness check |
 | `GET /me` | identity | The current user |
 | `GET /tasks` | content | The task list |
 | `GET /tasks/{taskId}` | content | One task's visible content |
