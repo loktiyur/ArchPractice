@@ -11,7 +11,7 @@ Tasks are stored as versioned content files, so new tasks can be added without c
 - **technical constraints**: stack, budget, team, deployment, compliance, downtime
 - **No hidden constraints:** every constraint is written openly in the task (owner decision, 2026-12-21)
 - **Type B only**: a reference to the sample codebase snapshot, plus the expected affected files and modules
-- **multiple-choice questions** (for Levels 1 and 2), with options, explanations, a rubric area and points
+- **multiple-choice questions** (for Levels 1 and 2), each with options (every option has an explanation), a rubric area and points
 - **rubric**: areas, each with a weight and task-specific criteria. The areas come from a shared catalog (proposed):
   - all tasks: requirements coverage, decomposition quality, scalability, reliability, simplicity, cost, technical constraints followed, quality of reasoning
   - Type B also: impact analysis, backward compatibility, migration safety, testing and rollout
@@ -19,6 +19,6 @@ Tasks are stored as versioned content files, so new tasks can be added without c
 - **twist** (optional), with its own questions
 
 ## Sample codebases
-Sample codebases live in `/content/codebases/<name>/` (a manifest plus a plain folder of files), so several Type B tasks can reuse one codebase.
+Sample codebases live in `/content/codebases/<id>/` (a manifest plus a plain folder of files; every committed file is shown), so several Type B tasks can reuse one codebase.
 
 CI validates content: every file must match its schema, and cross-references must hold (e.g. every referenced sample codebase and expected file exists). See [ci-cd.md](ci-cd.md) and the format doc.

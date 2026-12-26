@@ -11,6 +11,7 @@ Roadmap part M1.4 ([#7](https://github.com/loktiyur/ArchPractice/issues/7)). Dec
 ## 4.1 Format in one paragraph
 - **Authoring format: YAML.** Long Markdown text stays readable as block scalars (`|`), comments are allowed, and diffs are small.
 - **Validation: JSON Schema, draft 2020-12**, one schema per file kind. `additionalProperties: false` everywhere, so a misspelled field is an error, not a silently ignored key.
+- **Enum values are lowercase `snake_case`**, the same in YAML and in the API (e.g. `type: a`, `format: customer_email`). IDs are kebab-case (4.8).
 - **Plus cross-reference rules** that a schema can't express ([4.10](#410-validation-rules-beyond-the-schema)).
 - **One validator, two places:** the backend's `content` module validates everything **at startup** and refuses to start on any error. **CI runs the same code** (as a backend test in `check`), so a broken file never reaches `main`.
 - **Libraries** (adding them needs the owner's approval; **pending owner decision**):
@@ -31,12 +32,11 @@ content/
     codebase.schema.json
     rubric-areas.schema.json
   rubric-areas.yaml             shared rubric-area catalog (pending owner decision, 4.6)
-  published-ids.txt             every published ID, append-only (4.8)
   tasks/
     clinic-booking.yaml         one file per task; file name = task id
     eshop-discount-codes.yaml
   codebases/
-    java-eshop/                 folder name = codebase name
+    java-eshop/                 folder name = codebase id
       codebase.yaml             manifest (4.9)
       files/                    the snapshot, exactly as the viewer shows it
         build.gradle
@@ -63,22 +63,22 @@ Fields are grouped by purpose. **Vis.** is the visibility class from [4.7](#47-v
 | `schemaVersion` | – | 4.3 |
 | `id` | P | Stable slug, referenced by `attempt.task_id`. Kebab-case, equals the file name |
 | `title` | P | Task list |
-| `type` | P | `A` (greenfield) or `B` (change in an existing project). Filter, and selects Type B rules |
+| `type` | P | `a` (greenfield) or `b` (change in an existing project). Filter, and selects Type B rules |
 | `levels` | P | The supported difficulty levels, each `{level, minutes, guidance?}`. Doubles as the **difficulty filter** and the **time estimate** per level (Level 3 takes much longer than Level 1). `guidance` is Level 3 only: a short Markdown note on what the answer should cover, without hints at the solution |
 | `topics` | P | Kebab-case tags for the topic filter. Free tags for the MVP; a controlled list can come later if typos appear |
 | `source` | P | `{kind, origins[], note}`. `kind`: `original`, `adapted` or `generated`. `origins`: `{title, url, licence}` for each source used. `note`: what was changed. **Public**, because licences such as CC BY require visible attribution |
-| `retired` | – | Optional, default `false`. A retired task is kept but not offered for new attempts (4.8) |
+| `retired` | – | Optional, default `false`. A retired task is kept: `GET /tasks` hides it, `GET /tasks/{id}` still serves it for existing attempts, and `POST /attempts` rejects it with `unknown-task` (4.8) |
 
 ### What the user reads
 | Field | Vis. | Why it exists |
 |---|---|---|
 | `briefing` | P | Optional. `concepts`: 3–5 items of `{title, text, links}`, with 1–2 `{title, url}` links each. Must not give away the solution |
-| `request` | P | `{format, body}`. `format`: `email`, `ticket` or `tech-spec` (a change request is a `ticket`). `body`: Markdown, including any sender or subject line |
+| `request` | P | `{format, body}`. `format`: `customer_email`, `ticket` or `tech_spec` (a change request is a `ticket`). `body`: Markdown, including any sender or subject line |
 | `constraints` | P | A list of Markdown strings. **Every constraint is visible; there are no hidden constraints** (owner decision). Kept as a list, apart from the body, so the UI can show them as a checklist and the reviewer prompt can quote them exactly |
-| `codebase` | P | Type B only: the name of a snapshot under `content/codebases/` (4.9) |
+| `codebase` | P | Type B only: the `id` of a snapshot under `content/codebases/` (4.9); `codebaseId` in the API |
 
 ### Questions (Levels 1 and 2)
-A task that supports Level 1 or 2 has `questions`. **Level 2 uses the same questions as Level 1**; the user also writes a justification, and the AI evaluates it.
+A task that supports Level 1 or 2 has `questions`. **Level 2 uses the same questions as Level 1**; the user also writes a justification (1–3 sentences, with a generic prompt in the UI), and the AI evaluates it.
 
 | Field | Vis. | Why it exists |
 |---|---|---|
@@ -86,16 +86,16 @@ A task that supports Level 1 or 2 has `questions`. **Level 2 uses the same quest
 | `step` | P | `decomposition` or `solution`: the exercise step that shows it. Twist questions sit inside the twist instead |
 | `text` | P | Markdown |
 | `select` | P | `one` (radio buttons) or `many` (checkboxes) |
-| `justificationPrompt` | P | Optional, Level 2 only. A question-specific prompt ("What happens when two patients pick the same slot?"); the UI has a default |
 | `rubricAreaId` | H | The rubric area this question scores, so Level 1 is scored per area without AI ([§1.12](../architecture.md#112-follow-ups-for-other-m1-parts)) |
 | `points` | H | The maximum points. The formula for `select: many` is set in M5.3 |
 | `options[].id` | P | Stable, unique within the question |
 | `options[].text` | P | Markdown (inline code is common in options) |
 | `options[].correct` | R | Boolean. Shown in the summary |
-| `options[].explanation` | R | Why this option does or doesn't fit **this** case. Shown in the summary (stored in `question_results`) |
-| `retired` | – | Optional, on questions and options (4.8) |
+| `options[].explanation` | R | Required on **every** option: why it does or doesn't fit **this** case. The summary stores each question's options with their correctness and explanation, so old results still display after content changes ([§1.3](../architecture.md#attempt_summary-module-exercise)) |
+| `retired` | – | Optional, on questions only, not options (4.8) |
 
 - **Decomposition at Levels 1 and 2 is asked through questions** with `step: decomposition` (e.g. "Which subtasks belong in the first release?"), so one grading rule covers everything (pending owner decision: see 4.13, item 3; it changes the [§1.4](../architecture.md#14-the-work-document) sketch).
+- **This means Levels 1 and 2 have no editable decomposition tree**, a change from step 3 of the [product spec](../product-spec.md#exercise-flow) ("an editable tree or list") that the owner must confirm. The tree stays at Level 3.
 
 ### Twist
 | Field | Vis. | Why it exists |
@@ -110,7 +110,7 @@ A task that supports Level 1 or 2 has `questions`. **Level 2 uses the same quest
 | Field | Vis. | Why it exists |
 |---|---|---|
 | `rubric` | H | A list of `{areaId, weight, criteria}`. `areaId` comes from the shared catalog (4.6). `weight`: an integer; the weights of a task add up to 100. `criteria`: Markdown bullets saying what "good" means **for this task** |
-| `referenceSolutions` | H | 1–3 items of `{id, title, decomposition, solution, tradeOffs}`, all Markdown. `decomposition` is the expected subtask tree (the content model's "expected decomposition"), kept separate so authors don't forget it |
+| `referenceSolutions` | H | 1–3 items of `{title, decomposition, solution, tradeOffs}`, all Markdown; no IDs, because nothing refers to them. `decomposition` is the expected subtask tree (the content model's "expected decomposition"), kept separate so authors don't forget it |
 | `expectedImpact` | H | Type B only: `{files, modules}`. `files`: paths relative to the snapshot's `files/`. `modules`: module IDs from the codebase manifest |
 
 ## 4.5 Markdown fields
@@ -128,11 +128,11 @@ areas:
   - id: requirements-coverage
     title: Requirements coverage
     description: Every stated need is addressed; nothing important is missing.
-    appliesTo: [A, B]
+    appliesTo: [a, b]
   - id: migration-safety
     title: Migration safety
     description: Existing data and running users are safe during the change.
-    appliesTo: [B]
+    appliesTo: [b]
   # …decomposition-quality, scalability, reliability, simplicity, cost,
   #   constraints-followed, reasoning-quality, impact-analysis,
   #   backward-compatibility, testing-and-rollout
@@ -146,9 +146,9 @@ areas:
 
 | Class | Fields | Served by the API |
 |---|---|---|
-| **P** public | metadata, `briefing`, `request`, `constraints`, `codebase`, question and option `id`/`text`/`select`/`justificationPrompt` | Task list (metadata only) and task detail |
+| **P** public | metadata, `briefing`, `request`, `constraints`, `codebase`, question and option `id`/`text`/`select` | Task list (metadata only) and task detail |
 | **S** at its step | `twist` (`id`, `title`, `text`, its questions' public fields) | When the attempt reaches the twist step (exercise API, M5.6) |
-| **R** revealed in the summary | `options[].correct`, `options[].explanation` | Only inside the attempt's summary (`question_results`) |
+| **R** revealed in the summary | `options[].correct`, `options[].explanation` | Only inside the attempt's summary (stored with each question's options in `question_results`) |
 | **H** hidden | `rubric`, `referenceSolutions`, `expectedImpact`, `rubricAreaId`, `points`, `twist.referenceChanges` | Never to the UI. Used by Level 1 grading and the review prompt bundle |
 
 - **The public view is an allowlist.** The `content` module copies the allowed fields into separate public view types; it never strips fields from the full model. A field added to the schema later is therefore hidden until someone adds it to the public view on purpose.
@@ -164,16 +164,15 @@ areas:
   | task `id` | all tasks |
   | question `id` (twist questions included) | its task |
   | option `id` | its question |
-  | twist `id`, reference solution `id` | its task |
+  | twist `id` | its task |
   | rubric area `id` | the catalog |
-  | codebase `name`, module `id` | all codebases / its codebase |
+  | codebase `id`, module `id` | all codebases / its codebase |
 
 - **The rule:** a published ID is **never reused for something else and never deleted.** In-progress attempts refer to question, option and twist IDs in their `work` document, and summaries refer to area and question IDs.
-- **To stop using something, mark it `retired: true`** (tasks, questions, options, twists). It stays in the file, isn't shown for new attempts, and existing attempts still resolve their IDs. How grading treats a retired question in an in-progress attempt is set in M5.3. (Pending owner decision: the alternative is no removal at all.)
-- **Enforcement:** `content/published-ids.txt` lists every published ID, one per line, as a path (`task:clinic-booking`, `question:clinic-booking/q-subtasks`, `option:clinic-booking/q-subtasks/booking`, …).
-  - The validator fails if a listed ID is missing from the content, or if a content ID isn't listed (a small Gradle task appends new ones).
-  - A CI step fails the PR if any line was removed compared with `main` (`git diff` on that one file).
-  - The exact mechanics are part of M4.2.
+- **To stop using a task or a question, mark it `retired: true`** (pending owner decision; the alternative is no removal at all). It stays in the file, isn't offered to new attempts, and existing attempts still resolve their IDs. Options and twists can't be retired; a wrong option is fixed by editing its text, and a twist is replaced by a new one with a new `id`.
+  - **Retired task:** `GET /tasks` hides it; `GET /tasks/{id}` still serves it, for existing attempts; `POST /attempts` rejects it with `unknown-task`.
+  - **Retired question:** not shown in new attempts. How grading treats it in an in-progress attempt is set in M5.3.
+- **Enforcement: one CI test.** It reads the content as it is on `origin/main` (`git show`), extracts every published ID, and fails if any of them is missing from the PR's content, unless it is marked `retired`. No ID list is kept in the repository. The details (fetching `origin/main` in the CI checkout) are part of M4.2.
 
 ## 4.9 Codebase snapshots
 A snapshot is **a plain folder of files plus a small manifest**. No archive, no git history: the viewer shows exactly what is in `files/`.
@@ -181,14 +180,12 @@ A snapshot is **a plain folder of files plus a small manifest**. No archive, no 
 ```yaml
 # content/codebases/java-eshop/codebase.yaml
 schemaVersion: 1
-name: java-eshop                  # equals the folder name
+id: java-eshop                    # equals the folder name
 title: Small Java/Spring e-shop
 stack: [java, spring-boot, postgresql]
 description: |
   A shop backend from a small team: catalog, cart, checkout and orders.
   Some tests are missing and naming is inconsistent, as in real projects.
-ignore:                           # kept for realism, never served, hashed or sent to the AI
-  - gradle/wrapper/gradle-wrapper.jar
 modules:
   - id: checkout
     title: Checkout
@@ -200,34 +197,36 @@ modules:
 
 | Field | Why it exists |
 |---|---|
-| `name` | Referenced by `task.codebase`; a published ID |
+| `id` | Referenced by `task.codebase` (`codebaseId` in the API); a published ID |
 | `title`, `stack`, `description` | Shown in the viewer and the task detail; `stack` can also be a list filter |
-| `ignore` | Glob patterns for files that make the project look real (lockfiles, wrapper JARs, binaries) but are useless to read. Ignored files are left out of the tree, the hash and the prompt |
 | `modules` | Named areas of the code (`{id, title, paths}`). They give the user a pick list for "affected modules", so answers can be compared with `expectedImpact.modules` and used in Level 1 options |
 
-- **Limits are global validator rules, not manifest fields:** every served file is UTF-8 text, at most **100 KB**; a snapshot has at most **300 served files and 2 MB** in total. Over-limit files must be ignored or trimmed, never silently skipped. (Numbers are a proposal: they keep the viewer fast and the review prompt affordable. The brief suggested a per-codebase max file size; one global rule is simpler until a codebase needs more.)
+- **Every file in `files/` is served.** There is no ignore list: files that shouldn't be shown (lockfiles, wrapper JARs, binaries) are simply not committed.
+- **Limits are global validator rules, not manifest fields:** every file is UTF-8 text, at most **100 KB**; a snapshot has at most **100 files and 512 KB** in total. Over-limit files are trimmed or left out, never silently skipped. (Numbers are a proposal: they keep the viewer fast and match "a few dozen files" in the product spec.)
+- **The review prompt bundle sends only selected files**, not the whole snapshot; the selection is defined in M1.3.
 - **No symlinks**, and paths use `/`.
 - **Syntax highlighting** follows the file extension; the manifest has no language field.
-- **Reuse:** several tasks reference the same `codebase` name. Each task has its own `expectedImpact`, `questions` and references, so one snapshot can serve a feature task, a migration task and a bug-fix task. A change to the snapshot changes the content hash of every task that uses it, which is correct: the user would see different code.
+- **Reuse:** several tasks reference the same `codebase` id. Each task has its own `expectedImpact`, `questions` and references, so one snapshot can serve a feature task, a migration task and a bug-fix task. A change to the snapshot changes the content hash of every task that uses it, which is correct: the user would see different code.
 
 ## 4.10 Validation rules beyond the schema
 The validator applies these after the schema check, and reports all errors at once, with file and path.
 
 | # | Rule |
 |---|---|
-| 1 | Task file name = `id`; codebase folder name = `name` |
-| 2 | IDs are unique in their scope (4.8) and every published ID still exists |
-| 3 | `type: B` ⇔ `codebase` and `expectedImpact` are present; the codebase exists |
-| 4 | Every `expectedImpact.files` path exists in the snapshot and isn't ignored; every `expectedImpact.modules` ID exists in the manifest |
+| 1 | Task file name = `id`; codebase folder name = codebase `id` |
+| 2 | IDs are unique in their scope (4.8). (That every published ID still exists is the separate CI test in 4.8.) |
+| 3 | `type: b` ⇔ `codebase` and `expectedImpact` are present; the codebase exists |
+| 4 | Every `expectedImpact.files` path exists in the snapshot; every `expectedImpact.modules` ID exists in the manifest |
 | 5 | Every module `paths` glob matches at least one served file |
 | 6 | Every `rubric[].areaId` exists in the catalog, appears once per task, and its `appliesTo` includes the task's type. Weights add up to 100 |
 | 7 | Every question's `rubricAreaId` is in **this task's** rubric |
-| 8 | `select: one` has exactly one correct option; `select: many` has at least one correct and one wrong. Every question has 3–6 options and `points` ≥ 1 |
+| 8 | `select: one` has exactly one correct option; `select: many` has at least one correct and one wrong. Every question has 3–6 options, every option has an `explanation`, and `points` ≥ 1 |
 | 9 | Level 1 or 2 supported ⇒ at least one non-retired question for each `step`, and the twist (if any) has questions. Questions present ⇒ Level 1 or 2 supported |
 | 10 | `guidance` only on Level 3; each level appears at most once |
 | 11 | 1–3 reference solutions; briefing has 3–5 concepts with 1–2 links each |
 | 12 | Links are absolute `https://`; Markdown fields contain no raw HTML (a simple check) |
 | 13 | Snapshot files: UTF-8 text, within the limits in 4.9, no symlinks |
+| 15 | Every enum value is lowercase `snake_case` (enforced by the schema's `enum` lists) |
 | 14 | YAML: no duplicate keys, anchors, aliases, custom tags or multiple documents per file |
 
 - Rule 14 keeps files plain and predictable (duplicate-key detection in the YAML parser: **verify**).
@@ -239,7 +238,7 @@ Recorded as `task_content_hash` on attempts, summaries and review sessions ([§1
 - **Input:** every file the task depends on:
   1. the task file;
   2. `content/rubric-areas.yaml` (if the catalog is accepted);
-  3. Type B: the codebase manifest and every served (non-ignored) file of the snapshot.
+  3. Type B: the codebase manifest and every file in its `files/`.
 - **Algorithm:**
   1. Take each input's path relative to `content/`, with `/` separators.
   2. Sort the paths by their UTF-8 bytes.
@@ -247,8 +246,8 @@ Recorded as `task_content_hash` on attempts, summaries and review sessions ([§1
   4. Hash all the lines with SHA-256.
 - **Format:** `sha256:<64 hex chars>`. The prefix allows a change of algorithm later without ambiguity.
 - **Raw bytes, not parsed YAML:** simple and deterministic. A comment or whitespace edit also changes the hash, which is acceptable: it only marks a new content version.
-- **Line endings:** files are hashed as stored. A `.gitattributes` rule forcing LF under `content/` keeps the bytes identical on every OS (a follow-up for M4.2).
-- **Where it's computed:** by the same code at build time and at startup. Listing resource folders inside a JAR is awkward, so the build may generate a file index (**verify** in M4.3).
+- **Line endings:** files are hashed as stored. A `.gitattributes` rule, `* text=auto eol=lf`, keeps the bytes identical on every OS (added in M4.2).
+- **Where it's computed:** once, at backend startup, from the files the `content` module has just loaded. Nothing is precomputed at build time. (Listing resource folders inside a JAR is awkward; how the loader finds the files is part of M4.3, **verify**.)
 - **When content changes during an attempt:** the backend only has the current content. The attempt keeps going against it (stable IDs make the answers map), and the summary records the hash actually used ([§1.3](../architecture.md#attempt_summary-module-exercise)).
 
 ## 4.12 Examples
@@ -258,7 +257,7 @@ Recorded as `task_content_hash` on attempts, summaries and review sessions ([§1
 schemaVersion: 1
 id: clinic-booking
 title: Online appointment booking for a clinic network
-type: A
+type: a
 levels:
   - { level: 1, minutes: 25 }
   - { level: 2, minutes: 40 }
@@ -284,7 +283,7 @@ briefing:
     # …2–4 more concepts
 
 request:
-  format: email
+  format: customer_email
   body: |
     **From:** Dr. Novak, Medica Clinics
     **Subject:** Online booking?
@@ -320,7 +319,6 @@ questions:
     step: solution
     select: one
     text: How do you stop two patients from booking the same slot?
-    justificationPrompt: What happens when both click "Book" in the same second?
     rubricAreaId: reliability
     points: 2
     options:
@@ -362,8 +360,7 @@ rubric:
   - { areaId: constraints-followed,  weight: 10, criteria: [Python backend.] }
 
 referenceSolutions:
-  - id: python-monolith
-    title: One Python service with PostgreSQL
+  - title: One Python service with PostgreSQL
     decomposition: |
       - Schedules and slots
       - Booking, moving, cancelling
@@ -377,7 +374,7 @@ referenceSolutions:
 ### Type B fragment
 ```yaml
 id: eshop-discount-codes
-type: B
+type: b
 codebase: java-eshop
 request:
   format: ticket
@@ -409,8 +406,8 @@ All **pending owner decision**; the recommendation is first.
 |---|---|---|---|
 | 1 | Rubric areas | (a) shared catalog `rubric-areas.yaml`; (b) inline per task | (a): same IDs and titles across tasks, needed by the later skill map |
 | 2 | Task file shape | (a) one YAML file per task; (b) a folder per task with long text in `.md` files | (a): one diff per task, obvious hash input; (b) can be added later |
-| 3 | Level 1/2 decomposition | (a) questions with `step: decomposition`; (b) options attached to tree nodes, as in the [§1.4](../architecture.md#14-the-work-document) sketch | (a): one grading rule. Then `work.decomposition` nodes need no `selectedOptionIds`; answers go in one `answers` list keyed by `questionId` (M5 updates §1.4) |
+| 3 | Level 1/2 decomposition | (a) questions with `step: decomposition`; (b) options attached to tree nodes, as in the [§1.4](../architecture.md#14-the-work-document) sketch | (a): one grading rule. It means **no editable tree at Levels 1–2**, a change from product-spec step 3 that the owner must confirm. Then `work.decomposition` nodes need no `selectedOptionIds`; answers go in one `answers` list keyed by `questionId` (M5 updates §1.4) |
 | 4 | Twists per task | (a) at most one; (b) a list, one picked per attempt | (a) for the MVP. The `id` already allows replacing it later |
-| 5 | Removing content | (a) `retired: true`; (b) never remove anything | (a): old attempts keep resolving, new ones don't see it |
+| 5 | Removing content | (a) `retired: true` on tasks and questions; (b) never remove anything | (a): old attempts keep resolving, new ones don't see it |
 | 6 | New dependencies | `jackson-dataformat-yaml` + `networknt json-schema-validator` (4.1) | Approve both; their major line follows M1.6 |
-| 7 | Snapshot limits | (a) global limits (100 KB/file, 300 files, 2 MB); (b) a per-codebase `maxFileSize` | (a) until a codebase needs more |
+| 7 | Snapshot limits | (a) global limits (100 KB per file, 100 files, 512 KB per snapshot); (b) a per-codebase `maxFileSize` | (a) until a codebase needs more |
