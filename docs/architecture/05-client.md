@@ -1,64 +1,53 @@
 # 5. Client architecture
 
-Roadmap part M1.5 ([#8](https://github.com/loktiyur/ArchPractice/issues/8)). Section 5 of [architecture.md](../architecture.md).
+Roadmap part M1.5 ([#8](https://github.com/loktiyur/ArchPractice/issues/8)). Section 5 of [architecture.md](../architecture.md). Built on ADRs [0001](../adr/0001-ai-reviewer-engines.md), [0002](../adr/0002-client-technology.md), [0004](../adr/0004-backend-runs-locally-first.md), [0014](../adr/0014-client-structure.md), [0015](../adr/0015-ai-reviewer-on-mobile.md), the data model ([§1](../architecture.md#1-data-model)), the API contract ([§2](02-api-contract.md)) and configuration ([§6](06-versions-config.md)). New: [ADR 0019](../adr/0019-client-local-state.md) (Proposed).
 
-**Built on:** [ADR 0001](../adr/0001-ai-reviewer-engines.md) (turn executors), [ADR 0002](../adr/0002-client-technology.md) (Kotlin + Compose Multiplatform), [ADR 0004](../adr/0004-backend-runs-locally-first.md) (backend as a child process), [ADR 0014](../adr/0014-client-structure.md) (client structure), [ADR 0015](../adr/0015-ai-reviewer-on-mobile.md) (mobile reviewer), and the data model in [architecture.md §1](../architecture.md#1-data-model). New: [ADR 0019](../adr/0019-client-local-state.md) (Proposed).
+**Markers:** **verify** = not yet confirmed in official docs; **to confirm in spike** = settled by M2; **M1.3** = defined by the review-flow design; **(pending owner decision)** = a recommendation for the owner.
 
-**Markers used below:**
-- **verify:** a library or tool fact not yet confirmed against official docs.
-- **to confirm in spike:** decided by the M2 spike ([ADR 0002](../adr/0002-client-technology.md)).
-- **M1.2 / M1.3:** the exact endpoint, DTO or event comes from the API contract (M1.2) or the review flow (M1.3). This document only describes the client-side abstraction.
-- **(pending owner decision):** a recommendation the owner has to confirm.
-
-**Principle:** the smallest set of standard pieces. No DI framework, no navigation framework, no local database, no MVI library ([ADR 0014](../adr/0014-client-structure.md)). Every piece below says why it exists.
-
----
+**Principle:** the smallest set of standard pieces. No DI framework, navigation framework, local database or MVI library (ADR 0014).
 
 ## 5.1 Modules and packages
 
-| Module | Contains | Depends on |
-|---|---|---|
-| `client/shared` | Kotlin Multiplatform. Every screen and ViewModel, navigation, the API client and DTOs, the review session, the interfaces that platforms implement | Compose Multiplatform, lifecycle-viewmodel, Ktor client, kotlinx.serialization, kotlinx.coroutines |
-| `client/desktopApp` | `main()`, the window, the backend launcher, the Claude Code executor, file-based local storage, packaging (`.dmg`) | `client/shared`; the backend's boot JAR **as a resource only** (Gradle forbids using backend classes, ADR 0014) |
-| later `client/androidApp`, `iosApp/` | Entry points, secure key storage, the own-API-key executor wiring (ADR 0015) | `client/shared` |
+| Module | Contains |
+|---|---|
+| `client/shared` | Kotlin Multiplatform: every screen and ViewModel, navigation, API client and DTOs, `ReviewSession`, and the interfaces platforms implement |
+| `client/desktopApp` | `main()`, window, backend launcher, Claude Code executor, JSON-file storage, packaging. Bundles the backend boot JAR **as a resource only** (ADR 0014) |
+| later `androidApp`, `iosApp/` | Entry points, secure key storage (ADR 0015) |
 
-> **Kotlin note, source sets:** a multiplatform module has one folder per target: `commonMain` (code for every platform), `jvmMain` (desktop), later `androidMain` and `iosMain`. Tests mirror them (`commonTest`, …). `commonMain` cannot use `java.*` classes. This is why process handling lives in `desktopApp`, not in `shared`.
+> **Kotlin note, source sets:** a multiplatform module has a folder per target: `commonMain` (all platforms), `jvmMain` (desktop), later `androidMain`/`iosMain`. `commonMain` can't use `java.*`, so process handling lives in `desktopApp`.
 
-**Packages in `client/shared`** (root `archpractice.client`, final name in M3.1). By feature, so one feature's screen, ViewModel and state sit together:
+**Packages in `shared`** (root `archpractice.client`, final name in M3.1), by feature:
 
-| Package | What's in it | Why it exists |
-|---|---|---|
-| `app` | `App` composable (root), `Screen`, `Navigator`, `AppContainer`, theme | One place for the shell and the wiring |
-| `api` | `HttpClient` factory, one API class per backend area (`ContentApi`, `AttemptApi`, `ReviewApi`, `CodebaseApi`), `dto/`, `ApiResult`, `ApiError`, `ProblemDetails` | The only code that knows HTTP |
-| `platform` | Interfaces that each platform implements: `BackendHost`, `TurnExecutor`, `SettingsStore`, `PendingTurnStore`, `AppLog` | Lets common code use processes, files and secure storage without knowing the platform |
-| `tasks` | Task list with filters, task detail (start an attempt, list my attempts at this task) | MVP scope item 2 |
-| `exercise` | Exercise screen and its steps, the `WorkDocument` model (§1.4), autosave, `decomposition/` (tree editor and its pure tree operations) | The exercise flow |
-| `review` | `ReviewSession`, `ReviewEvent`, review chat screen, summary screen | AI review and results |
-| `codeviewer` | File tree, code view, the `SyntaxHighlighter` adapter | Type B tasks |
-| `settings` | Settings screen (executor, `claude` path, timeouts) | Executor is a client setting (§1.1) |
-| `ui` | Shared widgets: Markdown text, error panel, loading, save indicator, confirm dialog | Avoids copies in every feature |
+| Package | Contents |
+|---|---|
+| `app` | `App` root composable, `Screen`, `Navigator`, `AppContainer`, `ConnectedContainer`, theme |
+| `api` | `HttpClient` factory, `ContentApi`, `AttemptApi`, `ReviewApi`, `CodebaseApi`, `dto/`, `ApiResult`, `ApiError`, `ProblemDetails` |
+| `platform` | Interfaces: `BackendHost`, `TurnExecutor`, `SettingsStore`, `PendingTurnStore`, `AppLog` |
+| `tasks` | Task list with filters; task detail (start, my attempts) |
+| `exercise` | Exercise screen and steps, `WorkDocument` (§1.4), autosave, `decomposition/` |
+| `review` | `ReviewSession`, review chat and summary screens |
+| `codeviewer` | File tree, code view, `SyntaxHighlighter` adapter |
+| `settings` | Settings screen |
+| `ui` | Shared widgets: Markdown, error panel, save indicator, confirm dialog |
 
-Inside a feature: `XxxScreen.kt` (composable, no logic), `XxxViewModel.kt`, `XxxUiState.kt`.
+A feature holds `XxxScreen.kt` (composable, no logic), `XxxViewModel.kt`, `XxxUiState.kt`. **`desktopApp`:** `main.kt`, `DesktopPlatform`, `launcher/`, `claudecode/`, `storage/`.
 
-**Packages in `client/desktopApp`:** `main.kt`, `DesktopPlatform` (implements the `platform` interfaces), `launcher/` (backend process), `claudecode/` (executor and stream-json parser), `storage/` (JSON files, [ADR 0019](../adr/0019-client-local-state.md)).
+Everything platform-specific is behind a `platform` interface passed through constructors, not `expect`/`actual`, so tests can use fakes.
 
 ## 5.2 Screens and navigation
 
-### Screens
-| Screen | Shows | Notes |
-|---|---|---|
-| **Startup** (desktop) | Splash while the backend starts | Outside the stack, see below |
-| **Backend failure** (desktop) | Reason, last log lines, Retry, Open log folder, checklist (Docker / PostgreSQL running?) | Outside the stack |
-| `TaskList` | Tasks with filters (type, level, topic) | Root of the stack |
-| `TaskDetail(taskId)` | Short description, level picker, Start; my attempts at this task (continue, delete with confirmation) | Starting is safe to retry: the attempt UUID is made on the device before the call |
-| `Exercise(attemptId)` | Steps briefing → task → decomposition → solution → twist | One ViewModel owns the `work` document and its autosave |
-| `Review(attemptId)` | Review chat (Level 2/3) | Own ViewModel: session, streaming, executor |
-| `Summary(attemptId)` | Scores per rubric area, strengths, weaknesses, study next; Level 1 results per question | Read-only |
-| `Settings` | Executor, `claude` path, timeouts | |
+| Screen | Shows |
+|---|---|
+| **Startup** / **Backend failure** (desktop, outside the stack) | Splash; or reason, console tail, Retry, Open log folder, "Is Docker running?" |
+| `TaskList` (root) | Tasks with filters (type, level, topic) |
+| `TaskDetail(taskId)` | Description, level picker, Start; my attempts (continue, delete with confirmation). `hasTwist` decides whether the step bar shows a twist |
+| `Exercise(attemptId)` | Briefing → task → decomposition → solution → twist. One ViewModel owns `work` and autosave |
+| `Review(attemptId)` | Review chat (Levels 2/3) |
+| `Summary(attemptId)` | `attempt.summary`: scores, strengths, weaknesses, study next, Level 1 results |
+| `Settings` | The `claude` path |
 
-**Why review and summary are separate screens:** they never edit `work`, and they have their own data (session, summary). Keeping them apart keeps `ExerciseViewModel` focused on answers and autosave. A step bar at the top shows all seven steps on all three screens, so the user still sees one flow.
+Review and summary are separate screens because they never edit `work`. A step bar shows all steps on all three screens.
 
-### Navigation: a screen stack ([ADR 0014](../adr/0014-client-structure.md))
 ```kotlin
 sealed interface Screen {
     data object TaskList : Screen
@@ -69,360 +58,209 @@ sealed interface Screen {
     data object Settings : Screen
 }
 ```
-> **Kotlin note:** a `sealed interface` is like a Java 17 sealed interface: the compiler knows every subtype, so a `when (screen)` must cover all of them. A `data class` is like a Java record (`equals`, `hashCode`, `toString`, plus `copy(...)`). A `data object` is a singleton with a readable `toString`.
+> **Kotlin note:** a `sealed interface` is like Java 17's: the compiler knows every subtype, so `when (screen)` must cover all. A `data class` is like a record, plus `copy(...)`. A `data object` is a singleton.
 
-- **`Navigator`** holds `StateFlow<List<BackStackEntry>>` with `push`, `pop`, `replaceTop`, `resetTo(TaskList)`. ViewModels get the `Navigator` in their constructor and call it directly; no navigation events or channels.
-- **Each `BackStackEntry`** has its `Screen` and its own `ViewModelStore`. `App` provides the top entry as the `LocalViewModelStoreOwner` and creates the screen's ViewModel with `viewModel { container.xxxViewModel(...) }`. On `pop`, the navigator calls `viewModelStore.clear()`, which cancels that ViewModel's coroutines. Compose Multiplatform provides a common `ViewModelStoreOwner` and requires an initializer for `viewModel { }` (checked in the KMP docs); using our own store per entry: **verify** in M4.6.
-- **Back:** a back button in the top bar and `Esc`. Popping the root does nothing.
-- **Not persisted:** after a restart the app opens on `TaskList`. The user continues an attempt from `TaskDetail`.
-- **Startup and failure** are not stack entries. `App` shows `when (backendHost.state)`: `Starting` → splash, `Failed` → failure screen, `Ready` → the stack. No screen can work without the backend, so this keeps "backend down" out of every ViewModel.
+- **`Navigator`** holds `StateFlow<List<BackStackEntry>>` with `push`, `pop`, `replaceTop`, `resetTo(TaskList)`. ViewModels get it in their constructor and call it directly.
+- **Each entry** has its `Screen` and its own `ViewModelStore`. `App` provides the top entry as `LocalViewModelStoreOwner` and creates the ViewModel with `viewModel { connected.exerciseViewModel(id) }`. **Every operation that removes entries** (`pop`, `replaceTop`, `resetTo`) calls `clear()` on their stores, which cancels their `viewModelScope`. Own store per entry: **verify** in M4.6.
+- **Final flush on removal:** `viewModelScope` is already cancelled in `onCleared()`, so `ExerciseViewModel` launches its last save in `appScope` (passed in its constructor).
+- **Back:** top-bar button and `Esc`. The stack isn't persisted; a restart opens `TaskList`.
+- **Startup and failure** are outside the stack: `App` shows `when (backendHost.state)`, so no ViewModel deals with "backend down".
 
-### Opening an attempt: `current_step` restores the position
-`current_step` is the furthest step reached and only moves forward (§1.3). Opening an attempt reads it and routes:
+### Opening an attempt: `currentStep` restores the position
+`currentStep` is the furthest step reached and only moves forward (§1.3).
 
-| `status` | `current_step` | Opens |
-|---|---|---|
-| `in_progress` | `briefing` … `twist` | `Exercise`, at `current_step` |
-| `review_pending`, `in_review` | `review` | `Review` |
-| `completed` | `summary` | `Summary` |
-| `abandoned` | any | `Exercise`, read-only |
+| `status` | Opens |
+|---|---|
+| `in_progress` | `Exercise` at `currentStep` |
+| `review_pending`, `in_review` | `Review` |
+| `completed` | `Summary` |
+| `abandoned` | `Exercise`, read-only |
 
-- **Viewed step vs reached step:** the user may go back to view earlier steps. The viewed step is client-only state. What can be edited follows the lock rule (§1.5): `decomposition` and `solution` while `current_step` is one of them; only `twist` after that; nothing once submitted. Read-only steps show the same components with editing turned off.
-- **Moving forward** is an explicit action ("Next", "Skip briefing"), never a side effect of autosave. It first flushes the pending save, then calls the advance endpoint with the current `version` (M1.2), and stores the new `version` from the response.
-- **Moving to the twist** needs a confirmation dialog: it locks the original answers.
-- **Submit:** Level 1 → `completed` → `replaceTop(Summary)`. Level 2/3 → `review_pending` → `replaceTop(Review)`. Tasks without a twist submit from the solution step.
+- **Viewed vs reached step:** the user may view earlier steps (client-only state). Editing follows the lock rule (§1.5); locked steps use the same components, read-only.
+- **Next / Skip briefing** first flushes the pending save, then calls `POST /attempts/{id}/step` with `version`, and stores the new `version`. Moving to the twist asks for confirmation (it locks the answers). The twist step shows `attempt.twistContent`.
+- **Submit:** Level 1 → `completed` → `replaceTop(Summary)`; Level 2/3 → `review_pending` → `replaceTop(Review)`.
+- **`contentChanged = true`** on the attempt: a short notice ("This task was updated since you started"), on Exercise and Review.
 
 ## 5.3 ViewModels and state
 
-### Pattern
 ```kotlin
-class TaskListViewModel(
-    private val contentApi: ContentApi,
-    private val navigator: Navigator,
-) : ViewModel() {
+class TaskListViewModel(private val contentApi: ContentApi, private val navigator: Navigator) : ViewModel() {
     private val _state = MutableStateFlow(TaskListUiState())
-    val state: StateFlow<TaskListUiState> = _state     // read-only view for the screen
+    val state: StateFlow<TaskListUiState> = _state            // read-only view for the screen
 
-    init { load() }
+    init { viewModelScope.launch {                            // cancelled when the screen is removed
+        val result = contentApi.listTasks()                   // all tasks once; the list is small
+        _state.update { it.copy(all = result.toLoadable()) }
+    } }
 
-    fun onFilterChanged(filter: TaskFilter) {
-        _state.update { it.copy(filter = filter) }      // copy = new immutable state
-        load()
-    }
-
+    fun onFilterChanged(filter: TaskFilter) = _state.update { it.copy(filter = filter) } // filtered locally
     fun onTaskClicked(id: String) = navigator.push(Screen.TaskDetail(id))
-
-    private fun load() = viewModelScope.launch {         // cancelled when the screen is popped
-        _state.update { it.copy(tasks = Loadable.Loading) }
-        val result = contentApi.listTasks(_state.value.filter)
-        _state.update { it.copy(tasks = result.toLoadable()) }
-    }
 }
 ```
-> **Kotlin note:** `launch` starts a coroutine, a light-weight task (like a virtual thread). `suspend` functions such as `listTasks` pause without blocking a thread. `StateFlow` always holds a current value; the screen reads it with `collectAsState()` (like `useState` plus a subscription in React). `it` is the implicit lambda parameter.
+> **Kotlin note:** `launch` starts a coroutine (a light-weight task, like a virtual thread); `suspend` functions pause without blocking a thread. A `StateFlow` always holds a value; the screen reads it with `collectAsState()` (like React's `useState` plus a subscription). `it` is the implicit lambda parameter.
 
-- **State:** one immutable `data class XxxUiState` per screen. The screen's main data is a `Loadable<T>`:
-  ```kotlin
-  sealed interface Loadable<out T> {
-      data object Loading : Loadable<Nothing>
-      data class Ready<T>(val value: T) : Loadable<T>
-      data class Failed(val error: UiError) : Loadable<Nothing>
-  }
-  ```
-  Short-lived things are plain fields: `saveStatus`, `dialog: DialogUi?`, `message: UserMessage?` (shown once, cleared by `onMessageShown()`).
-- **Events:** plain public functions named `onXxx(...)`. The screen calls them; they update state or call the navigator. No event classes, no reducers.
-- **DTOs in state:** the UI uses the DTOs directly unless a screen needs a different shape (e.g. the flattened tree rows). A mapping layer for every DTO would be code with no benefit yet.
+- **State:** one immutable `data class` per screen. Main data is `Loadable<T>` (`Loading` / `Ready(value)` / `Failed(error)`); short-lived things are plain fields (`saveStatus`, `dialog`, `message`).
+- **Events:** public `onXxx()` functions. No event classes or reducers.
+- **DTOs** are used directly in state unless a screen needs another shape.
+- **Scopes:** `viewModelScope` (screen; `Dispatchers.Main.immediate`, needs `kotlinx-coroutines-swing` on desktop), `appScope` (whole app: launcher, final flushes, unconfirmed turns), one `Job` per review turn. `CancellationException` is always rethrown.
+- **Errors:** `ApiError` → UI: `Network` → Retry panel (if the backend process died, the failure screen takes over); `404` → back to the list; `409` → handled by the caller; `400`/`422` → field messages; `413` → "answers too large"; `5xx` → generic message with Retry, details logged.
 
-### Coroutine scopes
-| Scope | Lifetime | Used for |
-|---|---|---|
-| `viewModelScope` | Until the screen is popped | Loading, autosave, a running review turn |
-| `AppContainer.appScope` (`SupervisorJob`) | Whole app | Backend launcher, sending unconfirmed turns, final flush at quit |
-| One `Job` per review turn | One turn | Cancel and timeout kill only that turn |
-
-- `viewModelScope` uses `Dispatchers.Main.immediate`. On desktop this needs `kotlinx-coroutines-swing` (checked in the KMP docs).
-- Ktor calls suspend without blocking, so no dispatcher switch is needed for HTTP. File and process I/O in `desktopApp` runs on `Dispatchers.IO`.
-- `CancellationException` is always rethrown, never turned into an error state.
-
-### Errors and loading
-The API layer returns `ApiResult<T>` (§5.4). ViewModels turn `ApiError` into `UiError`:
-
-| `ApiError` | UI |
-|---|---|
-| `Network` (backend not reachable) | Error panel with Retry. If the desktop backend process died, `BackendHost` reports `Failed` and the failure screen replaces the stack |
-| `Problem` 404 | "Not found" (e.g. an attempt deleted on another device), back to the list |
-| `Problem` 409 | Handled by the caller: autosave conflict (below) or review transcript moved on (§5.5) |
-| `Problem` 400 / 422 | Field messages from the problem's details (M1.2) |
-| `Problem` 413 | "Your answers are too large to save" (512 KB limit, §1.4) |
-| `Problem` 5xx, `Unexpected` | Generic message with Retry; details go to the log |
-
-### Autosave of the `work` document
-`ExerciseViewModel` owns `work: WorkDocument` (kotlinx.serialization classes for §1.4), `serverVersion: Long` and `saveStatus`.
-
-1. **Every edit** updates `work` in the state immediately and marks it dirty.
-2. **Debounce:** each edit restarts a timer (`saveJob?.cancel(); saveJob = launch { delay(1.5.seconds); save() }`). The delay is tuned in M5. A restartable `Job` is simpler to read than `Flow.debounce` for a first Kotlin project.
-3. **One save at a time** (a `Mutex`). If the user typed during a save, another save follows with the new `version`.
-4. **The request** sends the whole document plus the last `version` (header or body field: M1.2). The client checks the serialized size first (512 KB).
-5. **On success:** store the returned `version`. Don't replace the local `work` with the response, because the user may have typed since.
-6. **On `409`:** stop autosaving and show a dialog: "This attempt was changed somewhere else. Reload the saved version? Changes made here since the last save will be lost." The client never overwrites (ADR 0014). Whether to also offer "copy my unsaved text" is open question 3. A `409` for a change to a locked part (§1.5) means a client bug: same dialog, logged as an error.
-7. **On a network error:** stay dirty, show "Not saved", retry with backoff (2 s, 5 s, 10 s, then every 30 s). A save may have been applied even though its response was lost; the retry then gets a `409`. So after a network error, a `409` first re-reads the attempt: if the stored `work` equals what was sent, the client takes the new `version` silently; otherwise it shows the conflict dialog.
-8. **Flush points:** before advancing a step, when the screen is popped, and when the app quits (bounded wait, §5.6).
-9. **Status changes made by the server** (advance, submit) return the new `version` (§1.5), which replaces `serverVersion`.
-
-The save indicator shows: Saved · Saving… · Not saved (retrying) · Conflict.
+### Autosave of `work`
+`ExerciseViewModel` holds `work`, `serverVersion`, `lastSentWork`, a `saving` flag and `saveStatus`. Everything runs on Main, so a plain flag is enough (no `Mutex`).
+1. **Each edit** updates `work` and restarts a timer: `saveJob?.cancel(); saveJob = launch { delay(1.5.seconds); save() }` (delay tuned in M5).
+2. **One save at a time:** if `saving` is set, mark dirty; when the save ends, save again if dirty.
+3. **Request:** `PUT /attempts/{id}/work` with the whole document and `version`; size checked first (512 KB). `lastSentWork` = the document sent.
+4. **Success:** store the new `version`; keep the local `work` (the user may have typed since).
+5. **`409 version-conflict`:** stop autosaving; dialog "Changed somewhere else. Reload the saved version? Changes since the last save are lost." Never overwrite (ADR 0014). Also offering "copy my unsaved text" is open question 3.
+6. **Network error:** stay dirty, "Not saved", retry with backoff (2, 5, 10, then 30 s). The lost request may have been applied, so the retry can get `409`: the client then re-reads the attempt and compares its `work` with **`lastSentWork`**. Equal → take the new `version` silently and send the current `work`; different → the conflict dialog.
+7. **Flush points:** before Next/Submit, when the screen is removed (in `appScope`), and at quit (§5.6).
+8. **Server status changes** (step, submit) return the new `version`.
 
 ## 5.4 API client layer
 
-**One `HttpClient`** per backend connection, built by `AppContainer` from a `BackendConnection(baseUrl, token)`:
+One `HttpClient` per backend connection, owned by `ConnectedContainer` (§5.9):
 
-| Ktor piece | Setting | Why |
-|---|---|---|
-| Engine | Desktop: OkHttp or CIO (**to confirm in spike** M2.5, open question 2). Android: OkHttp. iOS: Darwin | Passed in by the platform |
-| `ContentNegotiation` + kotlinx.serialization | `ignoreUnknownKeys = true` | New backend fields don't break older clients |
-| `defaultRequest` | `url(baseUrl)` (ends with `/`) and the token header | Every request carries the per-launch token. Header name and scheme: **M1.2** (assumed `Authorization: Bearer …`) |
-| `SSE` | No automatic reconnect (`maxReconnectionAttempts = 0`) | After a drop the client reloads the stored transcript instead of resuming (§5.5) |
-| `HttpTimeout` | Normal requests ~15 s; no request timeout on SSE calls | A review stream may run for minutes |
-| `Logging` | Method, path, status, duration. Never headers or bodies | The token and answers stay out of logs |
+| Piece | Setting |
+|---|---|
+| Engine | Desktop OkHttp or CIO (open question 2, to confirm in spike M2.5); Android OkHttp; iOS Darwin |
+| `ContentNegotiation` | `Json { ignoreUnknownKeys = true; encodeDefaults = true }`: new backend fields don't break the client, and fields with default values (e.g. `schemaVersion`) are always sent |
+| `defaultRequest` | `url(baseUrl)` (ends with `/`) and `Authorization: Bearer <token>` |
+| `SSE` | No automatic reconnect: after a drop the client reloads the transcript |
+| `HttpTimeout` | ~15 s; none on SSE calls |
+| `Logging` | Method, path, status, duration. Never headers or bodies |
 
-`defaultRequest`, `expectSuccess` / `HttpResponseValidator`, and the `SSE` plugin with `incoming: Flow<ServerSentEvent>` were checked in the Ktor docs. Which desktop engines support SSE, and setting the HTTP method and body on an `sse { }` call: **verify** in M2.5.
-
-- **Host and Origin:** Ktor sets `Host` to `127.0.0.1:<port>` and sends no `Origin`, which passes the backend's checks (ADR 0004). **Verify** with the backend filter in M2.3.
-- **Later (M9):** the same client with a remote `baseUrl` and the user's auth token instead of the launch token. `BackendConnection` covers both.
-
-**API classes.** One interface per backend area, one function per endpoint from M1.2, each returning `ApiResult<T>`:
+- **API interfaces**, one function per M1.2 endpoint, each returning `ApiResult<T>`, so ViewModel tests use hand-written fakes; the Ktor implementations are tested with `MockEngine`. DTOs are hand-written `@Serializable` classes.
+- **Notable DTO shapes (M1.2):** `GET /attempts/{id}` embeds `summary` (null until completed) and has `twistContent` and `contentChanged`; task detail has `hasTwist` (no `?level=`); `GET /codebases/{id}` returns `{id, title, stack, description, modules, files[]}` and the client builds the tree from the paths; `GET /codebases/{id}/file?path=` returns one file (the line count is computed locally).
+- **Errors (RFC 9457)**, mapped in one helper:
 ```kotlin
-interface AttemptApi {
-    suspend fun get(id: Uuid): ApiResult<AttemptDto>
-    suspend fun saveWork(id: Uuid, work: WorkDocument, version: Long): ApiResult<VersionDto>
-    // … the rest as defined in M1.2
-}
-```
-- **Interfaces** so ViewModel tests use small hand-written fakes. The Ktor implementations are tested with Ktor's `MockEngine`.
-- **DTOs** are hand-written `@Serializable` data classes in `api/dto`. The drift check against the backend's OpenAPI is decided in M1.2 (the plan review leans to hand-written DTOs plus a CI check).
-
-**Errors (RFC 9457).** All mapping is in one helper, so no caller parses HTTP:
-```kotlin
-sealed interface ApiResult<out T> {
-    data class Ok<T>(val value: T) : ApiResult<T>
-    data class Err(val error: ApiError) : ApiResult<Nothing>
-}
+sealed interface ApiResult<out T> { data class Ok<T>(val value: T) : ApiResult<T>; data class Err(val error: ApiError) : ApiResult<Nothing> }
 sealed interface ApiError {
-    data class Problem(val status: Int, val details: ProblemDetails) : ApiError
+    data class Problem(val status: Int, val details: ProblemDetails) : ApiError  // type, title, detail + extensions
     data class Network(val cause: Throwable) : ApiError
     data class Unexpected(val status: Int?, val cause: Throwable?) : ApiError
 }
-@Serializable
-data class ProblemDetails(val type: String = "about:blank", val title: String? = null,
-    val status: Int? = null, val detail: String? = null, val instance: String? = null)
-    // + optional extension members (top-level in RFC 9457), e.g. field errors: defined in M1.2
 ```
-- Results instead of exceptions: Kotlin has no checked exceptions, so a sealed result makes the compiler remind callers to handle errors.
-- A non-2xx response with `application/problem+json` becomes `Problem`; anything else becomes `Unexpected`. The problem `type` URI tells conflicts apart (stale `version`, locked part changed, transcript moved on): exact URIs from **M1.2**.
-- `401` on desktop means the token doesn't match (a bug or a restarted backend): logged, and the app restarts the backend connection.
-
-**SSE for review streaming.** Used when a backend-side executor (Fake now, Claude API later) produces the turn (ADR 0001). `ReviewApi` exposes it as `Flow<ServerReviewEvent>`; event names and payloads are defined in **M1.3**. Cancelling the collecting coroutine closes the connection.
+  A sealed result instead of exceptions: Kotlin has no checked exceptions, so the compiler makes callers handle errors. The problem `type` (`version-conflict`, `invalid-state`, `transcript-moved`, `summary-invalid`, …) picks the handling; extensions such as `currentVersion`, `nextSeq`, `activeSessionId` are optional fields of `ProblemDetails`.
+- **SSE** (server-run turns): a `POST` with a `text/event-stream` response. An error **before** the stream starts is `problem+json`; an error **during** it is an `error` event carrying the same problem JSON. Both become `ApiError.Problem`. Reading a problem body from Ktor's `sse({ method = Post; setBody(…) })` needs `bufferPolicy` (**verify** in M2.5); the fallback is a plain `preparePost(…).execute { }` that reads the `data:` lines itself.
 
 ## 5.5 Review on the client
 
-`ReviewSession` (ADR 0014) hides where a turn runs. The review screen only sees `Flow<ReviewEvent>`:
+`ReviewSession` (ADR 0014) hides where a turn runs; the screen only sees `Flow<ReviewEvent>` (`TurnStarted`, `TextDelta`, `TurnCompleted`, `TurnFailed`, `TranscriptReloaded`, `Completed`).
+
+- **Starting:** create the session with a device UUID (safe to retry). `409 invalid-state` with `activeSessionId` means another session is active: join it (`GET /review-sessions/{id}`).
+- **Reviewer turn:** one at a time (Send disabled, guarded by a flag). In the MVP the desktop always uses Claude Code; tests use fakes. A user choice of executor comes with the Claude API executor.
+  1. `GET …/turn-request` → `{expectedSeq, kind, bundle}`.
+  2. Run `TurnExecutor.run(bundle)` with a new turn UUID (`kotlin.uuid`; UUIDv7 **verify**, §1.6), forwarding text deltas.
+  3. Write a `PendingTurn` to `PendingTurnStore` (ADR 0019), then post it: `kind: question` → `POST …/messages`; `kind: summary` → `POST …/summary`.
+  4. `2xx` (or the stored message on a re-post) → delete the pending turn. Network error → keep it; re-post on session open and at app start. `409 transcript-moved` (with `nextSeq`) → discard it and reload the transcript. `422 summary-invalid` → run the summary turn again (retry limit: M1.3).
+- **Server-run turns** (Fake now, Claude API later) stream over SSE (§5.4).
+- **User turns** are posted the same way (device UUID + `expectedSeq`).
+- **Abandon review:** `POST /review-sessions/{id}/abandon` with `version`; the attempt goes back to `review_pending`. Abandoning the attempt is refused while `in_review`, so the client abandons the session first, then the attempt.
+- **Executor check** on entering the screen: "not installed", "not logged in", "plan limit reached" each get their own message with a link to Settings.
+- **State:** transcript, streaming text, input, `turnState` (`Idle`, `WaitingForReviewer`, `Streaming`, `Posting`, `Failed(canRetry)`, `TimedOut`). The streaming bubble re-renders Markdown at most every ~80 ms. When the session completes → `replaceTop(Summary)`.
+
+## 5.6 Desktop backend launcher (ADR 0004, §6.2–6.5)
+
 ```kotlin
-sealed interface ReviewEvent {
-    data object TurnStarted : ReviewEvent
-    data class TextDelta(val text: String) : ReviewEvent
-    data class TurnCompleted(val message: MessageDto) : ReviewEvent   // confirmed by the backend
-    data class TurnFailed(val error: TurnError) : ReviewEvent          // timed out, not logged in, …
-    data object TranscriptReloaded : ReviewEvent                       // after a 409
-}
-```
-
-**One reviewer turn:**
-1. `ReviewViewModel` calls `session.nextReviewerTurn()`. Only one turn runs per session: Send is disabled while one runs, and the session guards with a flag.
-2. Depending on the executor setting (M1.2/M1.3):
-   - **Client executor** (Claude Code on desktop; own API key on mobile later): the session fetches the next turn's prompt bundle and `expectedSeq`.
-   - **Server executor** (Fake, later Claude API): the session asks the backend to run the turn, and reads the answer as an SSE stream (a `POST` with an SSE response, in the current M1.2 draft).
-3. **Client executor:** the session creates the turn UUID (`kotlin.uuid`; UUIDv7 if available, §1.6, **verify**), runs `TurnExecutor.run(bundle)`, and forwards text deltas.
-4. **On completion:** the session first writes a `PendingTurn` (session ID, turn ID, `expectedSeq`, content, executor, model, meta) to `PendingTurnStore` ([ADR 0019](../adr/0019-client-local-state.md)), then posts it.
-   - `2xx`, or the stored message for a re-post with the same ID and content: delete the pending turn, emit `TurnCompleted`.
-   - Network error: keep it. Unconfirmed turns are re-posted when the session is opened again and at app start.
-   - `409` (transcript moved on, e.g. another device posted first): discard the local turn, reload the transcript, emit `TranscriptReloaded`.
-5. **User turns** are posted the same way (device UUID + `expectedSeq`), straight from the input box.
-
-**Executor choice** comes from `SettingsStore`. On entering the review screen, `TurnExecutor.check()` runs. "Not installed", "not logged in" and "plan limit reached" each get their own message with a link to Settings (ADR 0001).
-
-**Review screen state:** transcript, streaming text, input text, `turnState` (`Idle`, `WaitingForReviewer`, `Streaming`, `Posting`, `Failed(error, canRetry)`, `TimedOut`), executor status. Starting a session uses a device UUID, so it is safe to retry (§1.3). When the session completes (M1.3), the screen does `replaceTop(Summary)`.
-
-**Streaming Markdown:** re-rendering Markdown on every token is wasteful. The screen updates the streaming bubble at most every ~80 ms.
-
-## 5.6 Desktop backend launcher ([ADR 0004](../adr/0004-backend-runs-locally-first.md))
-
-**Interface in `shared/platform`, implementation in `desktopApp/launcher`:**
-```kotlin
-interface BackendHost {
-    val state: StateFlow<BackendState>
-    suspend fun start()
-    suspend fun stop()
-}
+interface BackendHost { val state: StateFlow<BackendState>; suspend fun start(); suspend fun stop() }
 sealed interface BackendState {
     data object Starting : BackendState
-    data class Ready(val connection: BackendConnection) : BackendState
-    data class Failed(val reason: LaunchFailure, val logTail: List<String>) : BackendState
+    data class Ready(val connection: BackendConnection) : BackendState   // baseUrl + token
+    data class Failed(val reason: LaunchFailure, val consoleTail: List<String>) : BackendState
     data object Stopped : BackendState
 }
 ```
-Mobile, and desktop after M9, use a `RemoteBackendHost` that is `Ready` at once with the configured URL.
+Mobile, and desktop after M9, use a `RemoteBackendHost` that is `Ready` at once.
 
-**`LocalBackendLauncher` start sequence:**
+| Step | `LocalBackendLauncher` |
+|---|---|
+| 1. Runtime and JAR | The bundled runtime and `backend.jar` from the app resources. Spike M2.4 must check that the jlink runtime is **JDK 25**, includes the JDK modules Spring needs (`java.sql`, `java.naming`, `java.management`, `jdk.unsupported`, …), and has `bin/java` (jpackage may strip native commands) |
+| 2. Token | 32 bytes from `SecureRandom`, Base64url, new at each launch, in memory only |
+| 3. Start | `ProcessBuilder(java, -jar, backend.jar)`. Environment only: `SPRING_PROFILES_ACTIVE=local`, `ARCHPRACTICE_TOKEN`, `ARCHPRACTICE_HANDSHAKE_FILE` (a new temp path), `ARCHPRACTICE_PARENT_PID` (`ProcessHandle.current().pid()`), `ARCHPRACTICE_LOG_DIR`, and `ARCHPRACTICE_DB_*` if set. The token is never in argv (`ps`). Bind address and random port come from `application-local.yml` |
+| 4. Handshake | The backend writes its port to the handshake file when ready; the launcher polls the file. A stdout line is the fallback while M1.6 keeps it open (pending owner decision there) |
+| 5. Console | stdout/stderr are always drained (a full pipe blocks the backend). Only the last ~200 lines are kept in memory for the failure screen; the backend writes `backend.log` itself |
+| 6. Health | `GET /actuator/health` with the token, every 250 ms until `UP`, timeout 60 s; fails fast on `process.onExit()` |
+| 7. Ready | `Ready(BackendConnection("http://127.0.0.1:$port/", token))` |
 
-| Step | What happens | Notes |
-|---|---|---|
-| 1. Find runtime and JAR | The bundled Java runtime and `backend.jar` from the app's resources folder | The jlink runtime that jpackage builds may have no `bin/java` (native commands stripped by default): **verify in spike M2.4**. This is the main launcher risk |
-| 2. Token | 32 bytes from `SecureRandom`, Base64url | New at every launch, kept in memory only |
-| 3. Start | `ProcessBuilder(java, -jar, backend.jar)`. Environment: token, `server.address=127.0.0.1`, port `0` (random), profile `local`, database settings, log folder | Token in the **environment**, not in arguments (visible in `ps`). Variable names: **M1.6** |
-| 4. Port handshake | The backend prints one marker line on stdout when its web server is up, e.g. `ARCHPRACTICE_PORT=54321` | Needs a ~10-line listener in the backend (M2.2). Alternative: Spring Boot's port-file writer (**verify**) |
-| 5. Drain output | stdout and stderr (merged) are read line by line on `Dispatchers.IO` and copied to `backend.log` | Must always be drained, otherwise the pipe buffer fills and the backend blocks |
-| 6. Health wait | Poll the health endpoint (with the token; path from M1.2: ADR 0004 names `/actuator/health`, the M1.2 draft `/health`) every 250 ms until `UP`, timeout 60 s (configurable) | Fails fast if the process exits (`process.onExit()`) |
-| 7. Ready | `BackendState.Ready(BackendConnection("http://127.0.0.1:$port/", token))` | `AppContainer` builds the `HttpClient` |
+- **App dies:** the backend watches `ARCHPRACTICE_PARENT_PID` and exits (§6.3).
+- **Shutdown:** flush autosaves and post pending turns (~2 s); cancel running turns; `process.destroy()` (SIGTERM, graceful) and wait up to 10 s; then `destroyForcibly()` on `descendants()` and the process. A JVM shutdown hook repeats the kill as a safety net.
+- **Cmd+Q** must go through the same path, not end the JVM directly: set a `java.awt.Desktop` quit handler that closes the window, or `QuitStrategy.CLOSE_ALL_WINDOWS` (**verify** in the spike).
+- **Failure screen:** `RuntimeMissing`, `JarMissing`, `ExitedEarly(code)`, `NoHandshake`, `HealthTimeout`; console tail, Retry (new launch, new token, stack reset), Open log folder (`~/Library/Logs/ArchPractice/`).
+- Two app instances share one database; `409` covers it, so no single-instance lock.
 
-**If the app dies:** recommendation, the backend exits when its **stdin reaches end-of-file**. The OS closes the pipe when the parent process dies, even after `kill -9`. Alternative: pass the app's PID and use `ProcessHandle.of(pid).onExit()` in the backend. Backend-side, `local` profile only: follow-up for M1.6/M2.2.
+## 5.7 Claude Code turn executor (ADR 0001)
 
-**Shutdown** (window closed or Cmd+Q):
-1. Flush pending autosaves and post pending turns (bounded, ~2 s).
-2. Cancel running Claude Code turns (§5.7).
-3. `process.destroy()` (SIGTERM, so Spring shuts down gracefully); wait up to 10 s on `onExit()`.
-4. Still running: `destroyForcibly()` on `process.descendants()` and the process.
-5. A JVM shutdown hook repeats steps 3–4 as a safety net.
-
-`ProcessHandle`, `descendants()`, `destroy()`, `destroyForcibly()` and `onExit()` are standard JDK APIs (Java 9+). Not checked with context7 (not a library there).
-
-**Failure screen:** reasons are `RuntimeMissing`, `JarMissing`, `ExitedEarly(code)`, `NoPortHandshake`, `HealthTimeout`. It shows the last ~50 log lines, Retry (a new launch, new token; the stack resets to `TaskList`), Open log folder, and a short checklist ("Is Docker running? `docker compose up -d`"). A clear "PostgreSQL unreachable" message would need the backend to print a marker for it: follow-up for M1.6.
-
-**Logs:** `backend.log` and `client.log` in the macOS logs folder (`~/Library/Logs/ArchPractice/`). Location, rotation and format: **M1.6**.
-
-**Two app windows or instances** share one database. That's safe: `409` handles concurrent edits. No single-instance lock.
-
-## 5.7 Claude Code turn executor ([ADR 0001](../adr/0001-ai-reviewer-engines.md))
-
-**Interface in `shared/platform`, implementation `desktopApp/claudecode/ClaudeCodeExecutor`:**
 ```kotlin
 interface TurnExecutor {
-    val id: ExecutorId                                // claude_code, claude_api_own_key, fake
-    suspend fun check(): ExecutorStatus               // Ready, NotInstalled, NotLoggedIn, …
-    fun run(bundle: PromptBundle): Flow<ExecutorEvent> // TextDelta, Completed(text, model, meta), Failed
+    suspend fun check(): ExecutorStatus                  // Ready, NotInstalled, NotLoggedIn, PlanLimit
+    fun run(bundle: PromptBundle): Flow<ExecutorEvent>   // TextDelta, Completed(text, model, meta), Failed
 }
 ```
-Cancelling the coroutine that collects the flow cancels the turn. The `PromptBundle` shape comes from **M1.3**.
+Cancelling the collecting coroutine cancels the turn. Implementation: `desktopApp/claudecode/ClaudeCodeExecutor`; bundle shape from M1.3.
 
 | Concern | Design |
 |---|---|
-| **Finding `claude`** | 1. The path from Settings. 2. Known install locations (e.g. `~/.local/bin/claude`, `~/.claude/local/claude`, `/opt/homebrew/bin/claude`, `/usr/local/bin/claude`; final list in M7.4, **verify**). Apps started from Finder don't get the shell's `PATH` |
-| **Checks** | `claude --version` (recorded in `meta`). Telling "not logged in" and "plan limit reached" apart: from the `result` event (`is_error`) and the exit code, with recorded samples in M7.4 (**verify**) |
-| **Command** | `claude -p --output-format stream-json --verbose --include-partial-messages --tools "" --strict-mcp-config --no-session-persistence`, plus `--model` if set. No `--resume` |
-| **Input** | The prompt is written to **stdin**, then stdin is closed. `claude -p` reads plain text from stdin (checked) |
-| **Isolation** | Working folder: a new empty temp folder (`Files.createTempDirectory`), deleted recursively in `finally`. `--tools ""` turns off all built-in tools and `--strict-mcp-config` skips the user's MCP servers (both checked). Keeping the user's own `CLAUDE.md`, hooks and settings out of the review: **verify** in M7.4 (e.g. `--setting-sources`) |
-| **Output** | stdout read line by line (`readLine` only returns complete lines, so partial lines wait). Each line is parsed with `ignoreUnknownKeys`, by `type`: `stream_event` text deltas → `TextDelta`; `assistant` → full text (fallback); `result` → `Completed` (text, usage, duration) or `Failed` if `is_error`. Unknown types are skipped; malformed lines are logged and skipped. stderr goes to `client.log`. The posted content is the final text, not the joined deltas |
-| **Timeouts** | First output (default 60 s) and whole turn (default 5 min), both in Settings. On timeout: kill, `Failed(TimedOut)`, Retry button |
-| **Cancel / quit** | Stop button or app quit: take a snapshot of `process.descendants()`, `destroy()` them and the process, after 2 s `destroyForcibly()` what remains. Descendants are listed **first**, because after the parent dies they move to `launchd` and can't be found |
-| **Retry** | A new run of the same bundle with a **new** turn UUID. The UUID is fixed only when a run completes, so re-posting that stored turn is safe (§1.3) |
-| **Contract test** | The stream-json parser is tested against a recorded sample in `desktopApp` test resources, because the CLI format may change |
+| **Finding `claude`** | The Settings path, else known install locations (`~/.local/bin`, `~/.claude/local`, `/opt/homebrew/bin`, `/usr/local/bin`; final list in M7.4). Finder apps don't get the shell's `PATH` |
+| **Command** | `claude -p --output-format stream-json --verbose --include-partial-messages --tools "" --disallowedTools "mcp__*" --strict-mcp-config --no-session-persistence --system-prompt-file <tmp>/system.md`. **Never `--bare`**: it skips the subscription login. No `--resume` |
+| **Input** | Reviewer instructions in `system.md` inside the temp folder; the turn prompt on **stdin**, then stdin is closed |
+| **Isolation** | Working folder: a new empty temp folder, deleted in `finally`. No built-in tools, no MCP tools or servers. Keeping the user's hooks and `CLAUDE.md` out (`--setting-sources`, `--safe-mode`): **verify** in M7.4 |
+| **Output** | stdout line by line (only complete lines), parsed by `type`: `stream_event` text deltas → `TextDelta`; `assistant` → full text (fallback); `result` → `Completed`, or `Failed` if `is_error`. Unknown types skipped, malformed lines logged. stderr → `client.log` (no prompt or answer text) |
+| **Errors** | A `system` event with subtype `api_retry` whose `error` is `authentication_failed` → "not logged in", `rate_limit` → "plan limit reached"; plus `is_error` on `result`. Confirm with recorded samples (M7.4) |
+| **Timeouts** | Constants: first output 60 s, whole turn 5 min. On timeout: kill, `TimedOut`, Retry |
+| **Cancel / quit** | Snapshot `process.descendants()` first (orphans move to `launchd`), `destroy()` them and the process, `destroyForcibly()` after 2 s |
+| **Retry** | A new run with a **new** turn UUID; the UUID is fixed once a run completes, so re-posting it is safe |
 
-`--include-partial-messages` (needs `-p` and `stream-json`), `--verbose` with `stream-json`, `--tools`, `--strict-mcp-config`, `--no-session-persistence`, plain-text stdin, and `is_error` on a `success` result were checked in the Claude Code CLI docs. The `stream_event` and `result` field names: **verify** with a recorded sample in M7.4. Terms of use: M7.0.
-
-**Mobile, at interface level only ([ADR 0015](../adr/0015-ai-reviewer-on-mobile.md)):**
-- No `ClaudeCodeExecutor`. With no API key set, the review screen shows "Review pending, continue on desktop" for `review_pending` attempts.
-- With the user's own key: an `ApiKeyTurnExecutor` in `shared` implements the same `TurnExecutor`. It calls the Claude API through Ktor and reads the key from a `SecretStore` (Android Keystore, iOS Keychain: platform code). `ReviewSession` and the review screen don't change.
+**Mobile (ADR 0015), interface level:** no Claude Code. Without an API key the review screen shows "Review pending, continue on desktop". With the user's key, an `ApiKeyTurnExecutor` in `shared` implements the same interface, reading the key from a platform `SecretStore`; `ReviewSession` doesn't change.
 
 ## 5.8 Code viewer and decomposition editor
 
-**Libraries, all to confirm in spike (M2.1):** SnipMeDev Highlights or KodeView for highlighting (fallback: a small hand-written tokenizer producing `AnnotatedString`); mikepenz multiplatform-markdown-renderer for task, briefing and chat text. Trees are built by hand on `LazyColumn` (ADR 0014).
+**Libraries, to confirm in spike M2.1:** SnipMeDev Highlights or KodeView (fallback: a hand-written tokenizer producing `AnnotatedString`); mikepenz multiplatform-markdown-renderer. Trees are built by hand on `LazyColumn`.
 
-**Code viewer (`codeviewer`):**
-| Component | Role |
-|---|---|
-| `CodebaseBrowser` | Split pane: file tree left, code right. Used inside `Exercise` (task and solution steps of Type B tasks), not its own screen, so the user reads code while writing the plan |
-| `FileTree` | `LazyColumn` of the visible rows (flattened by a pure function), indentation, expand/collapse |
-| `CodeView` | `LazyColumn` of lines with a line-number gutter; each line an `AnnotatedString` from `SyntaxHighlighter` |
-| `SyntaxHighlighter` | Our interface over the chosen library, so it can be swapped for the fallback |
-| `CodeViewerState` | A plain state holder (not a ViewModel) created by `ExerciseViewModel` in its scope: open file, expanded folders, an in-memory cache of fetched files. Content is immutable per content hash, so caching is safe |
+- **`CodebaseBrowser`:** split pane inside `Exercise` (Type B task and solution steps), so the user reads code while writing the plan.
+  - `FileTree`: `LazyColumn` of visible rows from the flat `files[]` paths, with expand/collapse.
+  - `CodeView`: `LazyColumn` of lines with a line-number gutter, highlighted through our `SyntaxHighlighter` interface.
+  - `CodeViewerState`: a plain state holder owned by `ExerciseViewModel` (open file, expanded folders, an in-memory cache; content is immutable per content hash).
+  - Selection and copy across a `LazyColumn` is a spike pass/fail criterion. "Mark as affected" writes to `work.solution.changePlan` through autosave.
+- **Decomposition editor:** the flat node list (§1.4) shown as `LazyColumn` rows; operations are pure functions (indent, outdent, move, add, delete) with buttons and shortcuts, no drag and drop (ADR 0014). In the twist step, edits are saved as `twist.nodeChanges` against the locked tree. Details: M5.4 screen design.
 
-- **Selection and copy** across a `LazyColumn` (`SelectionContainer` with recycled rows) is a spike pass/fail criterion.
-- **"Mark as affected"** on a file or folder adds it to `work.solution.changePlan.affectedFiles` / `affectedModules`, through the normal autosave.
-
-**Decomposition editor (`exercise/decomposition`):**
-- **Data:** the flat node list from §1.4 (`id`, `parentId`, `position`). The UI is a `LazyColumn` of rows from a pure `flatten(nodes, collapsedIds)`.
-- **Operations** are pure functions `(List<Node>, …) -> List<Node>` in `TreeOps.kt`: add sibling, add child, delete subtree (with confirmation), indent (becomes the last child of the previous sibling), outdent (becomes the next sibling of its parent), move up/down among siblings, edit title/notes. Positions are renumbered after each operation. Pure functions are easy to unit-test.
-- **Input:** buttons on the selected row, plus shortcuts (Tab / Shift+Tab, Alt+↑/↓, Enter for a new sibling). No drag and drop (ADR 0014). Shortcut clashes with text fields (Tab): settled in the M5.4 screen design.
-- **Per level:** Levels 1/2 show the option picker on a node (and the justification at Level 2); Level 3 is free text.
-- **Twist step:** the original tree is locked (§1.5). The editor works on the original with `twist.nodeChanges` applied; on save, a pure diff against the locked original produces `nodeChanges` (`add`/`update`/`remove`).
-
-## 5.9 Wiring by hand: `AppContainer`
+## 5.9 Wiring by hand
 
 ```kotlin
-interface PlatformServices {               // implemented by DesktopPlatform (later Android, iOS)
-    val backendHost: BackendHost
-    val executors: List<TurnExecutor>
-    val settings: SettingsStore
-    val pendingTurns: PendingTurnStore
-    val log: AppLog
-    fun httpEngine(): HttpClientEngine
-}
-
-class AppContainer(private val platform: PlatformServices) {
+class AppContainer(val platform: PlatformServices) {           // lives for the whole app
     val appScope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
     val navigator = Navigator()
-    private var apis: Apis? = null          // rebuilt for each BackendConnection
+    var connected: ConnectedContainer? = null                  // built on BackendState.Ready
+        private set
+}
 
-    fun taskListViewModel() = TaskListViewModel(apis!!.content, navigator)
-    fun exerciseViewModel(id: Uuid) = ExerciseViewModel(id, apis!!.attempts, apis!!.codebases, navigator)
-    // … one factory function per screen
-    suspend fun shutdown() { /* flush, cancel turns, stop the backend (§5.6) */ }
+class ConnectedContainer(conn: BackendConnection, app: AppContainer) {  // one per backend connection
+    private val http = createHttpClient(app.platform.httpEngine(), conn)
+    private val attempts = KtorAttemptApi(http)
+    // … the other APIs
+    fun taskListViewModel() = TaskListViewModel(KtorContentApi(http), app.navigator)
+    fun exerciseViewModel(id: Uuid) = ExerciseViewModel(id, attempts, app.navigator, app.appScope)
 }
 ```
-- **No DI framework:** about ten objects, built in one readable file. A framework would add concepts without saving code (ADR 0014).
-- **`main.kt`** builds `DesktopPlatform` and `AppContainer`, starts the backend in `appScope`, and opens the window. Closing the window runs `shutdown()`, then `exitApplication()`.
+- `PlatformServices` (implemented by `DesktopPlatform`) supplies `BackendHost`, `TurnExecutor`, `SettingsStore`, `PendingTurnStore`, `AppLog` and the Ktor engine.
+- When the backend becomes `Ready`, `App` builds a `ConnectedContainer`; Retry after a failure builds a new one (new port and token) and resets the stack. No nullable API fields and no `!!`.
+- No DI framework: about ten objects in one readable file (ADR 0014).
+- `main.kt` builds both containers, starts the backend in `appScope`, opens the window; closing runs the shutdown (§5.6), then `exitApplication()`.
 
-**Common vs platform code:**
-
-| Common (`commonMain`) | Platform |
-|---|---|
-| Every screen, ViewModel, `Navigator`, `AppContainer` | Desktop (`desktopApp`): `LocalBackendLauncher`, `ClaudeCodeExecutor`, JSON-file `SettingsStore` and `PendingTurnStore`, log files, Ktor engine, `kotlinx-coroutines-swing` |
-| API client, DTOs, `ApiResult` mapping, SSE handling | Android / iOS (later): Ktor engine, `SecretStore`, `RemoteBackendHost` configuration |
-| `ReviewSession`, `TreeOps`, code viewer, Markdown, `ApiKeyTurnExecutor` (later) | |
-
-> **Kotlin note, `expect`/`actual`:** common code can declare `expect fun x()` and each platform supplies `actual fun x()`. We use **interfaces passed through constructors instead**, because fakes can then replace them in tests. `expect`/`actual` stays for tiny cases only, if any.
-
-## 5.10 Testing ([ADR 0010](../adr/0010-testing-strategy.md))
+## 5.10 Testing (ADR 0010)
 
 | Level | What | Tools |
 |---|---|---|
-| **ViewModel unit tests** (most tests) | State changes, navigation calls, autosave (debounce, one save at a time, `409` dialog, retry), review turn states | `commonTest`, `kotlinx-coroutines-test` (`runTest`, virtual time with `advanceTimeBy`, `Dispatchers.setMain`), hand-written fake APIs and a fake `TurnExecutor`. No Turbine (ask before adding) |
-| **Pure functions** | `TreeOps`, `flatten`, twist diff, `ProblemDetails` → `ApiError` mapping | `commonTest` |
-| **API client** | Token header on every request, problem mapping, SSE event parsing | Ktor `MockEngine` |
-| **Executor contract** | stream-json parser against a recorded `claude` output | `desktopApp` test, recorded sample file |
-| **Launcher** | Handshake, health wait, kill on stop, failure reasons | `desktopApp` test with a tiny fake "backend" process (prints the marker, serves health) |
-| **UI tests** (a few) | Task-list filters, decomposition shortcuts, the conflict dialog | Compose UI test on desktop; may need xvfb on Linux CI (**verify**, plan review 1.3) |
+| ViewModels (most tests) | State, navigation, autosave (debounce, one save at a time, `lastSentWork` compare, conflict dialog), review turn states | `commonTest`, `kotlinx-coroutines-test` (`runTest`, `advanceTimeBy`, `Dispatchers.setMain`), hand-written fakes |
+| Pure functions | Tree operations, twist diff, problem mapping | `commonTest` |
+| API client | Token header, problem mapping, SSE `error` events | Ktor `MockEngine` |
+| Executor | stream-json parser against a recorded sample (contract test); process handling (stdin, timeouts, kill tree, error exit) | A **fake `claude` shell script** in `desktopApp` test resources: prints recorded lines, can sleep, start a child process, or exit with an error |
+| Launcher | Handshake file, health wait, kill on stop, failure reasons | A tiny fake backend process |
+| UI (a few) | Task filters, decomposition shortcuts, conflict dialog | Compose UI tests on desktop; xvfb on Linux CI (**verify**) |
 
-All client tests run on `ubuntu-latest` in CI. Real review quality is checked by hand.
+## 5.11 Open questions (pending owner decision)
+1. **Client-local state** ([ADR 0019](../adr/0019-client-local-state.md)): small JSON files, no local database. Recommended.
+2. **Desktop Ktor engine:** OkHttp (same as Android) or CIO (no extra library). Recommendation: OkHttp, confirmed in spike M2.5.
+3. **`409` dialog:** Reload only, or also "copy my unsaved text". Recommendation: Reload only for the MVP; revisit in M9.
+4. **Claude Code tools for Type B:** none (the bundle carries the relevant files) or read-only `Read`/`Grep`/`Glob` on a codebase copy. Recommendation: none; depends on M1.3.
 
-## 5.11 Open questions and follow-ups
-
-**Open questions (pending owner decision):**
-1. **Client-local state** ([ADR 0019](../adr/0019-client-local-state.md), Proposed): settings and unconfirmed turns as small JSON files, no local database. Recommended.
-2. **Desktop Ktor engine:** OkHttp (the same engine as Android, mature streaming) or CIO (pure Kotlin, no extra library). Recommendation: OkHttp, confirmed in spike M2.5.
-3. **`409` conflict dialog:** "Reload" only, or also "Copy my unsaved changes" before reloading. Recommendation: Reload only for the MVP (one Mac, so conflicts are rare); revisit in M9 when several devices exist.
-4. **Claude Code tools for Type B:** none (`--tools ""`, the bundle carries the relevant files) or read-only `Read`/`Grep`/`Glob` on a copy of the codebase in the temp folder. Recommendation: none for the MVP; depends on the bundle content in M1.3.
-
-**Assumptions about M1.2 / M1.3 for the lead to check:**
-- The token header name and scheme (`Authorization: Bearer`); the health endpoint's path and whether it needs the token.
-- `version` is sent on autosave and advance (header or body), and every write returns the new `version`.
-- Advancing `current_step` and submitting are explicit endpoints, separate from saving `work`.
-- `GET attempt` returns `status`, `current_step`, `level`, `task_id`, `work` and `version`; an endpoint lists my attempts at a task.
-- Distinct problem `type` URIs for: stale `version`, locked part changed, review transcript moved on; `413` (or a problem) for the 512 KB limit.
-- The client picks the path by its executor setting: fetch a bundle (+ `expectedSeq`) and run it locally, or ask the backend to run the turn and stream it. Posting a turn takes the device UUID and `expectedSeq`; a re-post returns the stored message.
-- The SSE endpoint is a `POST` (Ktor's `sse { }` with a method and body: **verify** in M2.5); event names come from M1.3.
-- A repeated save whose first response was lost gets `409`; the client re-reads and compares (§5.3, autosave step 7).
-
-**Follow-ups:**
-- **M1.6:** env variable names for the local backend; log folder and rotation; backend exit on stdin EOF (`local` profile); a startup failure marker for "PostgreSQL unreachable".
-- **M2.2 / M2.3:** the port marker line; **verify** that the jlink runtime has `bin/java`, or adjust the jlink options (M2.4).
-- **M4.6:** **verify** our own `ViewModelStore` per stack entry with Compose Multiplatform.
-- **M7.4:** the `claude` install locations, error detection, keeping user settings and hooks out, recorded samples.
+**Follow-ups:** M2.4 runtime checks (JDK 25, modules, `bin/java`); M2.5 SSE on `POST`; M4.6 own `ViewModelStore` per entry; M7.4 `claude` locations, settings isolation, error samples; spike: Cmd+Q path.
