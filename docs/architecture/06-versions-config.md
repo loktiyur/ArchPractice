@@ -1,8 +1,8 @@
-# 06. Versions, configuration and logging
+# 6. Versions, configuration and logging
 
-Status: Proposed (M1.6). Versions and the policy are in [ADR 0020](../adr/0020-versions.md).
+Part of the [architecture](../architecture.md), roadmap part M1.6 ([#9](https://github.com/loktiyur/ArchPractice/issues/9)). Status: proposed. Versions and the policy are in [ADR 0020](../adr/0020-versions.md).
 
-## 1. Where versions live
+## 6.1 Where versions live
 | What | Where |
 |---|---|
 | Libraries, plugins | `gradle/libs.versions.toml` (one place) |
@@ -12,7 +12,7 @@ Status: Proposed (M1.6). Versions and the policy are in [ADR 0020](../adr/0020-v
 | GitHub Actions | pinned in `.github/workflows/*.yml`, updated by Dependabot |
 | Product version | release-please (ADR 0006), not in the catalog |
 
-## 2. Backend profiles
+## 6.2 Backend profiles
 Spring profiles, one active at a time. Everything not listed is the same in all three.
 
 | | `local` | `test` | `hosted` (M9) |
@@ -20,7 +20,7 @@ Spring profiles, one active at a time. Everything not listed is the same in all 
 | Used by | the desktop app's child process; also `./gradlew bootRun` | integration tests | Docker on Hetzner |
 | Bind address | `127.0.0.1` only | random port, test client | `0.0.0.0` behind the reverse proxy (TLS there) |
 | Port | random (`server.port=0`), announced to the launcher | random | fixed, from env |
-| Auth | per-launch token + `Host`/`Origin` check; one default dev user | token check off; test user | real authentication (M9); dev user **must not exist** |
+| Auth | per-launch token + `Host`/`Origin` check; one default dev user | the same checks, with a fixed test token, so the security filter is tested too; test user | real authentication (M9); dev user **must not exist** |
 | Database | Docker Compose PostgreSQL | Testcontainers PostgreSQL | hosted PostgreSQL |
 | Executors | Fake and Claude API (if a key is set); Claude Code runs in the client | Fake only | Claude API (optional) |
 | Logging | plain text, console + file | plain text, console | JSON to console |
@@ -32,7 +32,7 @@ Rules:
 - The profile is set by `SPRING_PROFILES_ACTIVE`. The launcher sets `local`; tests set `test`; the container sets `hosted`.
 - Defaults live in `application.yml`; each profile has a small `application-<profile>.yml`. No secrets in any of them.
 
-## 3. Environment variables
+## 6.3 Environment variables
 Our own variables are mapped in `application.yml` (`${ARCHPRACTICE_...}`), so the names stay stable if the framework changes. Secrets are only passed by environment, never as command-line arguments (those show up in `ps`).
 
 | Variable | Purpose | Used in |
@@ -43,6 +43,7 @@ Our own variables are mapped in `application.yml` (`${ARCHPRACTICE_...}`), so th
 | `ARCHPRACTICE_HANDSHAKE_FILE` | file where the backend writes its port when ready (fallback: stdout line) | `local` |
 | `ARCHPRACTICE_PARENT_PID` | the backend exits when this process is gone | `local` |
 | `ARCHPRACTICE_LOG_DIR` | directory for log files | `local` |
+| `ARCHPRACTICE_DB_PORT` | host port of the local PostgreSQL container (default 5432) | `compose.yaml` |
 | `ARCHPRACTICE_PORT` | fixed port | `hosted` |
 | `ARCHPRACTICE_ALLOWED_ORIGINS` | allowed `Origin` values | `hosted` |
 | `ARCHPRACTICE_CLAUDE_API_KEY` | optional Claude API executor key | `hosted`, optional `local` |
@@ -51,12 +52,12 @@ Notes:
 - The handshake format (file vs stdout) is decided in the skeleton spike (ADR 0004 allows both). **(pending owner decision, recommendation: a file, because stdout may be mixed with log lines)**.
 - `.env.example` (committed) lists the names with fake values; `.env` is git-ignored. CI secrets live in the GitHub secret store (ADR 0005).
 
-## 4. Client configuration
+## 6.4 Client configuration
 - **Backend URL and token:** not in a file. The launcher starts the backend, reads the port, and passes `baseUrl` and the token to the app code in memory. After M9, the hosted URL is a build-time default plus a settings value.
 - **Executor setting** (Claude Code on/off, path to the `claude` command): stored on the client, in the app's settings file under `~/Library/Application Support/ArchPractice/settings.json`. It is per device, because it describes this machine's login. It is not stored in the backend.
 - **Anthropic API key (mobile, ADR 0015):** kept on the phone only; not part of this milestone.
 
-## 5. Logging
+## 6.5 Logging
 ### Backend
 - **SLF4J + Logback**, the Spring Boot default. Application code uses SLF4J only.
 - **Local and tests:** plain text.
@@ -72,7 +73,7 @@ Notes:
 - **Library:** SLF4J API with the `slf4j-simple` or Logback binding (decided in the spike; **verify** the smaller option), so the same calls work on every platform later.
 - A "Show logs" menu item opens the folder. Logs stay on the device; nothing is uploaded.
 
-## 6. Local PostgreSQL (Docker Compose)
+## 6.6 Local PostgreSQL (Docker Compose)
 `compose.yaml` at the repository root:
 - **Image:** `postgres:18.7-alpine` (ADR 0020). Alpine is smaller; no feature we need depends on Debian.
 - **Port:** `127.0.0.1:5432:5432` (bound to localhost only). If 5432 is busy, set `ARCHPRACTICE_DB_PORT` (default 5432).

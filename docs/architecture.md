@@ -1,6 +1,6 @@
 # Architecture
 
-This is the architecture of ArchPractice, built up during milestone M1 ([roadmap](roadmap.md#m1-architecture-and-detailed-plan)). The decisions behind it are in [adr/](adr/).
+This is the architecture of ArchPractice, built up during milestone M1 ([roadmap](roadmap.md#m1-architecture-and-detailed-plan)). The decisions behind it are in [adr/](adr/). Section 1 is on this page; the other sections are separate files in [architecture/](architecture/).
 
 | Section | Roadmap part | Status |
 |---|---|---|
@@ -9,7 +9,7 @@ This is the architecture of ArchPractice, built up during milestone M1 ([roadmap
 | 3. AI review flow | M1.3 | planned |
 | 4. Content format | M1.4 | planned |
 | 5. Client architecture | M1.5 | planned |
-| 6. Versions and configuration | M1.6 | planned |
+| [6. Versions and configuration](architecture/06-versions-config.md) | M1.6 | draft; owner decisions pending |
 
 ---
 
