@@ -1,11 +1,11 @@
 # Architecture
 
-This is the architecture of ArchPractice, built up during milestone M1 ([roadmap](roadmap.md#m1-architecture-and-detailed-plan)). The decisions behind it are in [adr/](adr/).
+This is the architecture of ArchPractice, built up during milestone M1 ([roadmap](roadmap.md#m1-architecture-and-detailed-plan)). The decisions behind it are in [adr/](adr/). Section 1 is on this page; the other sections are separate files in [architecture/](architecture/).
 
 | Section | Roadmap part | Status |
 |---|---|---|
 | [1. Data model](#1-data-model) | M1.1 | agreed (owner decisions in 1.11) |
-| 2. API contract | M1.2 | planned |
+| [2. API contract](architecture/02-api-contract.md) | M1.2 | draft; owner decisions pending |
 | 3. AI review flow | M1.3 | planned |
 | 4. Content format | M1.4 | planned |
 | 5. Client architecture | M1.5 | planned |
