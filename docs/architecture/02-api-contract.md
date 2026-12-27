@@ -100,6 +100,7 @@ All paths are under `/api/v1`. The module column is the backend module that owns
 | `POST /attempts/{id}/abandon` | exercise | Abandon an unfinished attempt |
 | `DELETE /attempts/{id}` | exercise | Delete an attempt and everything under it |
 | `POST /attempts/{id}/review-sessions` | review | Start a review session |
+| `GET /attempts/{id}/review-sessions` | review | All sessions of an attempt, newest first, including failed and abandoned ones |
 | `GET /review-sessions/{id}` | review | A session with its messages |
 | `GET /review-sessions/{id}/turn-request` | review | The prompt bundle for the next reviewer turn (Claude Code executor) |
 | `POST /review-sessions/{id}/messages` | review | Post a user message, or a reviewer turn from the client |
@@ -159,7 +160,7 @@ All paths are under `/api/v1`. The module column is the backend module that owns
 **`PUT /attempts/{id}/work`**: `{ "version": 7, "work": { … } }` → `200 { "version": 8, "updatedAt": "…" }`.
 - **The whole document every time.** The client debounces autosave and keeps one request in flight.
 - Allowed while `status = in_progress`, at any step:
-  - before the twist step, `decomposition` and `solution` can change;
+  - before the twist step, `answers`, `decomposition` and `solution` can change;
   - at the twist step, only `twist` can change.
 - Validated against the `work` JSON Schema.
 - A change to a locked part → `409` `invalid-state`.
@@ -167,7 +168,7 @@ All paths are under `/api/v1`. The module column is the backend module that owns
 **`POST /attempts/{id}/step`**: `{ "version": 8, "step": "twist" }` → the full attempt.
 - **Allowed targets:** `task`, `decomposition`, `solution` and `twist`. `review` and `summary` are set only by submit.
 - Moves `currentStep` forward only, and skipping steps forward is allowed (e.g. skipping the briefing). Moving back → `409` `invalid-state`. The client can still *show* earlier steps; it just doesn't change `currentStep`.
-- **Moving to `twist` locks `decomposition` and `solution`,** so the client confirms it with the user first.
+- **Moving to `twist` locks `answers`, `decomposition` and `solution`,** so the client confirms it with the user first.
   - The server sets `work.twist.twistId` and returns `twistContent`.
   - A task without a twist → `409` `invalid-state`.
 
@@ -191,7 +192,9 @@ All paths are under `/api/v1`. The module column is the backend module that owns
 - If another session is active → `409` `invalid-state` with `activeSessionId`, so a second device can join that session instead.
 - The session records `promptTemplateVersion` and `taskContentHash`.
 
-**`GET /review-sessions/{id}`**: the session (`status`, `version`, `nextSeq`) with all its messages in `seq` order. A second device uses this to catch up.
+**`GET /attempts/{attemptId}/review-sessions`**: `{ "items": [ { "id", "status", "failureReason", "messageCount", "createdAt", "endedAt" } ] }`, newest first. The client uses it to show the history of an attempt's reviews, so past discussions, failed ones included, stay readable.
+
+**`GET /review-sessions/{id}`**: the session (`status`, `failureReason`, `version`, `nextSeq`) with all its messages in `seq` order. A second device uses this to catch up.
 
 **`GET /review-sessions/{id}/turn-request`**: for the **Claude Code executor** on desktop.
 - Returns `{ "expectedSeq": 4, "kind": "question" | "summary", "bundle": { … } }`. The bundle format is M1.3.
@@ -224,7 +227,7 @@ All paths are under `/api/v1`. The module column is the backend module that owns
 
 **`POST /review-sessions/{id}/abandon`**: `{ "version": 3, "failureReason": null }`.
 - The session ends, and the attempt goes back to `review_pending`.
-- With a `failureReason` (e.g. the summary failed validation after every retry), the session status is `failed` instead of `abandoned`. *(Pending owner decision: keep `failed` this way, or drop the `failed` status and `failure_reason` from §1.3.)*
+- With a `failureReason` (e.g. the summary failed validation after every retry), the session status is `failed` instead of `abandoned`, and the reason is stored (owner decision).
 
 ## 2.7 What is shared, and where it is checked
 - **The backend's Java records are the source of the contract.** springdoc generates the OpenAPI document from them. It's committed as `api/openapi.json`, and CI fails if it changes without being committed ([ADR 0017](../adr/0017-api-contract-approach.md)).

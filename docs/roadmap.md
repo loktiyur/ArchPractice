@@ -1,6 +1,6 @@
 # Roadmap
 
-**Current focus:** M1, architecture and detailed plan, next: M1.2, the API contract ([#5](https://github.com/loktiyur/ArchPractice/issues/5)).
+**Current focus:** M1, architecture and detailed plan, next: M1.3, the AI review flow ([#6](https://github.com/loktiyur/ArchPractice/issues/6)).
 
 This file is the shared plan for the owner, the lead and every agent.
 - **Before starting work, every agent reads:** `CLAUDE.md`, this file and its GitHub issue.
@@ -50,11 +50,11 @@ Every part has an **area**. The area tells an agent which specialist does or rev
 | Part | Description | Area | Review | Par. | Deps | Status |
 |---|---|---|---|---|---|---|
 | M1.1 ([#4](https://github.com/loktiyur/ArchPractice/issues/4)) | Data model: tasks, codebases, attempts, decompositions, solutions, review sessions/messages, users (sync-ready rules, ERD, Flyway baseline). Result: [architecture.md §1](architecture.md#1-data-model), ADR 0016 | backend | full | | M0 | done |
-| M1.2 ([#5](https://github.com/loktiyur/ArchPractice/issues/5)) | API contract: endpoints, DTOs, OpenAPI approach, RFC 9457 errors, optimistic locking | backend | full | | M1.1 | planned |
+| M1.2 ([#5](https://github.com/loktiyur/ArchPractice/issues/5)) | API contract: endpoints, DTOs, OpenAPI approach, RFC 9457 errors, optimistic locking. Result: [architecture/02](architecture/02-api-contract.md), ADR 0017 | backend | full | | M1.1 | done |
 | M1.3 ([#6](https://github.com/loktiyur/ArchPractice/issues/6)) | Review flow: turn sequence, prompt bundle format, SSE events, summary JSON schema, template versioning | backend | full | | M1.2 | planned |
-| M1.4 ([#7](https://github.com/loktiyur/ArchPractice/issues/7)) | Content format: YAML + JSON Schema, folder layout, `schemaVersion`, codebase snapshot format | content | full | ✓ | M0 | planned |
-| M1.5 ([#8](https://github.com/loktiyur/ArchPractice/issues/8)) | Client architecture: screens, navigation, ViewModels, backend launcher, Claude Code executor | client | full | ✓ | M0 | planned |
-| M1.6 ([#9](https://github.com/loktiyur/ArchPractice/issues/9)) | Versions and config: JDK, Spring Boot, Kotlin, Compose, Gradle; config profiles; logging | ci | light | ✓ | M0 | planned |
+| M1.4 ([#7](https://github.com/loktiyur/ArchPractice/issues/7)) | Content format: YAML + JSON Schema, folder layout, `schemaVersion`, codebase snapshot format. Result: [architecture/04](architecture/04-content-format.md), ADR 0018 | content | full | ✓ | M0 | done |
+| M1.5 ([#8](https://github.com/loktiyur/ArchPractice/issues/8)) | Client architecture: screens, navigation, ViewModels, backend launcher, Claude Code executor. Result: [architecture/05](architecture/05-client.md), ADR 0019 | client | full | ✓ | M0 | done |
+| M1.6 ([#9](https://github.com/loktiyur/ArchPractice/issues/9)) | Versions and config: JDK, Spring Boot, Kotlin, Compose, Gradle; config profiles; logging. Result: [architecture/06](architecture/06-versions-config.md), ADR 0020 | ci | light | ✓ | M0 | done |
 | M1.7 ([#10](https://github.com/loktiyur/ArchPractice/issues/10)) | Detailed plan: issues with acceptance criteria for M2–M4; roadmap update | docs | light | | M1.1–M1.6 | planned |
 
 ## M2: Spike (throwaway branch, never merged)

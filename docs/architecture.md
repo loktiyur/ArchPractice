@@ -5,11 +5,11 @@ This is the architecture of ArchPractice, built up during milestone M1 ([roadmap
 | Section | Roadmap part | Status |
 |---|---|---|
 | [1. Data model](#1-data-model) | M1.1 | agreed (owner decisions in 1.11) |
-| [2. API contract](architecture/02-api-contract.md) | M1.2 | draft; owner decisions pending |
+| [2. API contract](architecture/02-api-contract.md) | M1.2 | agreed |
 | 3. AI review flow | M1.3 | planned |
-| 4. Content format | M1.4 | planned |
-| 5. Client architecture | M1.5 | planned |
-| [6. Versions and configuration](architecture/06-versions-config.md) | M1.6 | draft; owner decisions pending |
+| [4. Content format](architecture/04-content-format.md) | M1.4 | agreed |
+| [5. Client architecture](architecture/05-client.md) | M1.5 | agreed |
+| [6. Versions and configuration](architecture/06-versions-config.md) | M1.6 | agreed |
 
 ---
 
@@ -169,10 +169,10 @@ One AI review discussion of one attempt ([ADR 0001](adr/0001-ai-reviewer-engines
 | `id` | `uuid` | PK, generated on the device, so starting a review is safe to retry |
 | `attempt_id` | `uuid` | not null |
 | `user_id` | `uuid` | not null. Composite FK (`attempt_id`, `user_id`) → `attempt (id, user_id)` **on delete cascade**, so the session's owner always matches the attempt's owner |
-| `status` | `text` | not null, check in (`active`, `completed`, `failed`, `abandoned`) |
+| `status` | `text` | not null, check in (`active`, `completed`, `failed`, `abandoned`). `failed` = the review couldn't finish (e.g. the summary failed validation after every retry); `abandoned` = the user stopped it |
+| `failure_reason` | `text` | null; set only when `status = failed`. Shown to the user next to the session |
 | `prompt_template_version` | `text` | not null |
 | `task_content_hash` | `text` | not null |
-| `failure_reason` | `text` | null. Set when the client ends a session as failed ([§2.6](architecture/02-api-contract.md#review-review)) *(pending owner decision: keep, or drop with the `failed` status)* |
 | `ended_at` | `timestamptz` | null |
 | `version`, `created_at`, `updated_at` | | see 1.6 |
 
@@ -212,11 +212,10 @@ All of a user's answers for one attempt are **one `jsonb` document** ([ADR 0016]
 
 ```json
 { "schemaVersion": 1,
+  "answers": [ { "questionId": "q1", "selectedOptionIds": ["b"], "justification": "…" } ],
   "decomposition": { "nodes": [
-      { "id": "uuid", "parentId": null, "position": 0, "title": "Booking API",
-        "notes": "…", "selectedOptionIds": ["opt-b"], "justification": "…" } ] },
+      { "id": "uuid", "parentId": null, "position": 0, "title": "Booking API", "notes": "…" } ] },
   "solution": {
-      "answers":   [ { "questionId": "q1", "selectedOptionIds": ["b"], "justification": "…" } ],
       "decisions": [ { "id": "uuid", "subtaskIds": ["uuid"], "decision": "…",
                        "alternatives": ["…"], "reasons": "…", "consequences": "…" } ],
       "changePlan": { "affectedFiles": ["src/…"], "affectedModules": ["checkout"],
@@ -229,13 +228,14 @@ All of a user's answers for one attempt are **one `jsonb` document** ([ADR 0016]
       "nodeChanges": [ { "op": "add|update|remove", "nodeId": "uuid", "parentId": "uuid",
                          "title": "…", "notes": "…" } ] } }
 ```
-**`decomposition`:**
+**`answers`** (Levels 1 and 2): one list for every question of the decomposition and solution steps, keyed by `questionId`. `justification` is used only at Level 2.
+- **Decomposition at Levels 1–2 is asked as questions** (e.g. "Which subtasks belong in the first release?"), so one grading rule covers everything (owner decision, [§4](architecture/04-content-format.md)).
+
+**`decomposition`** (Level 3): the user's own tree.
 - It's a flat list of nodes, each pointing to its parent. That makes moves simple and diffs small.
 - Node IDs are UUIDs generated on the device and never change, so the review and the summary can point to a specific subtask.
-- `selectedOptionIds` is used at Levels 1 and 2, and `justification` at Level 2. At Level 3, nodes are free text.
 
 **`solution`:**
-- `answers` is for Levels 1 and 2 (`justification` only at Level 2).
 - `decisions` holds the decision records for Level 3.
 - `changePlan` is for Type B tasks.
 
@@ -248,7 +248,7 @@ All of a user's answers for one attempt are **one `jsonb` document** ([ADR 0016]
 
 | When | What can change in `work` |
 |---|---|
-| `status = in_progress` and `current_step` is before `twist` | `decomposition`, `solution` |
+| `status = in_progress` and `current_step` is before `twist` | `answers`, `decomposition`, `solution` |
 | `status = in_progress` and `current_step = twist` | only `twist`. Moving to the twist step is a confirmed action that locks the original answers |
 | any other status (submitted) | nothing |
 
@@ -360,6 +360,8 @@ These details were checked in the Spring Data JDBC docs unless marked "verify".
 | 6 | Old content versions | **Summaries store their display data, and published content IDs never change** |
 | 7 | Account fields (`email`, …) | **Discussed in the authentication phase (M9)** |
 | 8 | Slimmer tables | **One `work` document instead of three answer columns; derived columns removed; hard deletes instead of soft deletes ([ADR 0009](adr/0009-sync-ready-data.md) amended); minimal `app_user`** |
+| 9 | Review session `failed` status | **Kept, with `failure_reason`**, so the user can see later which reviews failed and why. Sessions and their messages are never deleted except with their attempt, so every past discussion, failed ones included, stays readable |
+| 10 | Decomposition at Levels 1–2 | **Asked as multiple-choice questions** (no editable tree); Level 3 keeps the free tree |
 
 ### 1.12 Follow-ups for other M1 parts
 - **M1.2 (API):**

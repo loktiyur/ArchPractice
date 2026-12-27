@@ -1,6 +1,6 @@
 # 0017: API contract: code-first OpenAPI, committed spec, hand-written Kotlin DTOs
 
-- **Status**: Proposed (pending owner decision)
+- **Status**: Accepted (2026-12-27)
 - **Date**: 2026-12-26
 
 ## Context
@@ -14,7 +14,7 @@ The Java backend and the Kotlin client must agree on every request and response 
 2. **Code-first, generated Kotlin client:** as 1, but openapi-generator produces the Kotlin client and DTOs from the spec.
 3. **Spec-first:** a hand-written `openapi.yaml` is the source. Java server interfaces and the Kotlin client are generated from it.
 
-## Decision (recommended)
+## Decision
 **Option 1.**
 - **The spec is built by springdoc** (`springdoc-openapi-starter-webmvc-api`, the 3.x line for Spring Boot 4; checked in its docs). The no-UI starter is enough.
 - **A backend test fetches `/v3/api-docs` and compares it with `api/openapi.json`.** CI fails if they differ. Every API change is therefore visible in the PR as a diff of `api/openapi.json`.
