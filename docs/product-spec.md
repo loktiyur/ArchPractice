@@ -32,7 +32,7 @@ The sample projects are small but realistic codebases (a few dozen files). They 
    - a technical spec with constraints (e.g. "Main language is Python", "Database must be PostgreSQL", "Must run on-premise", "Team of 3 juniors", "Budget €500/month", "No downtime allowed during migration").
 
    For Type B, the task also includes the existing codebase.
-3. **Decomposition**: the user breaks the task into subtasks, shown as an editable tree or list. Later steps and the review refer back to these subtasks.
+3. **Decomposition**: the user breaks the task into subtasks. At Level 3 this is an editable tree or list. At Levels 1–2 it is asked as multiple-choice questions (e.g. "Which subtasks belong in the first release?"), with a short justification at Level 2. Later steps and the review refer back to the subtasks.
 4. **Solution**: the user designs the solution or implementation approach for each subtask. The answer format depends on the difficulty level.
 5. **Twist** (optional, on some tasks): a requirement changes (e.g. traffic grows 50×, a new GDPR requirement, a service outage, a smaller team, "the feature must ship in 1 week"), and the user adapts the plan.
 6. **AI review discussion**: the user discusses the solution with the AI reviewer.

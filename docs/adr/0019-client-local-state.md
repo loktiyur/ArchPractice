@@ -1,6 +1,6 @@
 # 0019: Client-local state as small JSON files, no local database
 
-- **Status**: Proposed
+- **Status**: Accepted (2026-12-27)
 - **Date**: 2026-12-26
 
 ## Context
@@ -14,7 +14,7 @@ User data lives in the backend's PostgreSQL ([ADR 0008](0008-storage.md)), and o
 3. **Memory only for turns:** a crash before confirmation loses an answer that used up the user's plan limits. ADR 0001 forbids it.
 
 ## Decision
-Option 1 (pending owner decision). In `~/Library/Application Support/ArchPractice/`:
+Option 1. In `~/Library/Application Support/ArchPractice/`:
 - `settings.json`: the `claude` path;
 - `pending-turns/<turnId>.json`: one file per unconfirmed turn, deleted once the backend confirms it.
 

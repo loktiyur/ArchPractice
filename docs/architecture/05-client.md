@@ -2,7 +2,7 @@
 
 Roadmap part M1.5 ([#8](https://github.com/loktiyur/ArchPractice/issues/8)). Section 5 of [architecture.md](../architecture.md). Built on ADRs [0001](../adr/0001-ai-reviewer-engines.md), [0002](../adr/0002-client-technology.md), [0004](../adr/0004-backend-runs-locally-first.md), [0014](../adr/0014-client-structure.md), [0015](../adr/0015-ai-reviewer-on-mobile.md), the data model ([§1](../architecture.md#1-data-model)), the API contract ([§2](02-api-contract.md)) and configuration ([§6](06-versions-config.md)). New: [ADR 0019](../adr/0019-client-local-state.md) (Proposed).
 
-**Markers:** **verify** = not yet confirmed in official docs; **to confirm in spike** = settled by M2; **M1.3** = defined by the review-flow design; **(pending owner decision)** = a recommendation for the owner.
+**Markers:** **verify** = not yet confirmed in official docs; **to confirm in spike** = settled by M2; **M1.3** = defined by the review-flow design.
 
 **Principle:** the smallest set of standard pieces. No DI framework, navigation framework, local database or MVI library (ADR 0014).
 
@@ -177,7 +177,7 @@ Mobile, and desktop after M9, use a `RemoteBackendHost` that is `Ready` at once.
 | 1. Runtime and JAR | The bundled runtime and `backend.jar` from the app resources. Spike M2.4 must check that the jlink runtime is **JDK 25**, includes the JDK modules Spring needs (`java.sql`, `java.naming`, `java.management`, `jdk.unsupported`, …), and has `bin/java` (jpackage may strip native commands) |
 | 2. Token | 32 bytes from `SecureRandom`, Base64url, new at each launch, in memory only |
 | 3. Start | `ProcessBuilder(java, -jar, backend.jar)`. Environment only: `SPRING_PROFILES_ACTIVE=local`, `ARCHPRACTICE_TOKEN`, `ARCHPRACTICE_HANDSHAKE_FILE` (a new temp path), `ARCHPRACTICE_PARENT_PID` (`ProcessHandle.current().pid()`), `ARCHPRACTICE_LOG_DIR`, and `ARCHPRACTICE_DB_*` if set. The token is never in argv (`ps`). Bind address and random port come from `application-local.yml` |
-| 4. Handshake | The backend writes its port to the handshake file when ready; the launcher polls the file. A stdout line is the fallback while M1.6 keeps it open (pending owner decision there) |
+| 4. Handshake | The backend writes its port to the handshake file when ready; the launcher polls the file. There is no stdout fallback (owner decision, M1.6) |
 | 5. Console | stdout/stderr are always drained (a full pipe blocks the backend). Only the last ~200 lines are kept in memory for the failure screen; the backend writes `backend.log` itself |
 | 6. Health | `GET /actuator/health` with the token, every 250 ms until `UP`, timeout 60 s; fails fast on `process.onExit()` |
 | 7. Ready | `Ready(BackendConnection("http://127.0.0.1:$port/", token))` |
@@ -257,10 +257,10 @@ class ConnectedContainer(conn: BackendConnection, app: AppContainer) {  // one p
 | Launcher | Handshake file, health wait, kill on stop, failure reasons | A tiny fake backend process |
 | UI (a few) | Task filters, decomposition shortcuts, conflict dialog | Compose UI tests on desktop; xvfb on Linux CI (**verify**) |
 
-## 5.11 Open questions (pending owner decision)
-1. **Client-local state** ([ADR 0019](../adr/0019-client-local-state.md)): small JSON files, no local database. Recommended.
-2. **Desktop Ktor engine:** OkHttp (same as Android) or CIO (no extra library). Recommendation: OkHttp, confirmed in spike M2.5.
-3. **`409` dialog:** Reload only, or also "copy my unsaved text". Recommendation: Reload only for the MVP; revisit in M9.
-4. **Claude Code tools for Type B:** none (the bundle carries the relevant files) or read-only `Read`/`Grep`/`Glob` on a codebase copy. Recommendation: none; depends on M1.3.
+## 5.11 Owner decisions (2026-12-27)
+1. **Client-local state:** small JSON files, no local database ([ADR 0019](../adr/0019-client-local-state.md)).
+2. **Desktop Ktor engine:** OkHttp, the same as on Android, unless spike M2.5 shows a problem.
+3. **`409` dialog:** Reload only for the MVP; revisit in M9.
+4. **Claude Code tools for Type B:** none; the bundle carries the relevant files (M1.3).
 
 **Follow-ups:** M2.4 runtime checks (JDK 25, modules, `bin/java`); M2.5 SSE on `POST`; M4.6 own `ViewModelStore` per entry; M7.4 `claude` locations, settings isolation, error samples; spike: Cmd+Q path.

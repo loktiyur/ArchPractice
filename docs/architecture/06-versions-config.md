@@ -1,6 +1,6 @@
 # 6. Versions, configuration and logging
 
-Part of the [architecture](../architecture.md), roadmap part M1.6 ([#9](https://github.com/loktiyur/ArchPractice/issues/9)). Status: proposed. Versions and the policy are in [ADR 0020](../adr/0020-versions.md).
+Part of the [architecture](../architecture.md), roadmap part M1.6 ([#9](https://github.com/loktiyur/ArchPractice/issues/9)). Status: agreed. Versions and the policy are in [ADR 0020](../adr/0020-versions.md).
 
 ## 6.1 Where versions live
 | What | Where |
@@ -40,7 +40,7 @@ Our own variables are mapped in `application.yml` (`${ARCHPRACTICE_...}`), so th
 | `SPRING_PROFILES_ACTIVE` | profile | all |
 | `ARCHPRACTICE_DB_URL`, `ARCHPRACTICE_DB_USER`, `ARCHPRACTICE_DB_PASSWORD` | PostgreSQL connection | `local`, `hosted` |
 | `ARCHPRACTICE_TOKEN` | per-launch token, set by the launcher | `local` |
-| `ARCHPRACTICE_HANDSHAKE_FILE` | file where the backend writes its port when ready (fallback: stdout line) | `local` |
+| `ARCHPRACTICE_HANDSHAKE_FILE` | file where the backend writes its port when ready | `local` |
 | `ARCHPRACTICE_PARENT_PID` | the backend exits when this process is gone | `local` |
 | `ARCHPRACTICE_LOG_DIR` | directory for log files | `local` |
 | `ARCHPRACTICE_DB_PORT` | host port of the local PostgreSQL container (default 5432) | `compose.yaml` |
@@ -49,7 +49,7 @@ Our own variables are mapped in `application.yml` (`${ARCHPRACTICE_...}`), so th
 | `ARCHPRACTICE_CLAUDE_API_KEY` | optional Claude API executor key | `hosted`, optional `local` |
 
 Notes:
-- The handshake format (file vs stdout) is decided in the skeleton spike (ADR 0004 allows both). **(pending owner decision, recommendation: a file, because stdout may be mixed with log lines)**.
+- **Handshake through a file** (owner decision): the backend writes its port to `ARCHPRACTICE_HANDSHAKE_FILE` when ready. Not stdout, because stdout can be mixed with log lines.
 - `.env.example` (committed) lists the names with fake values; `.env` is git-ignored. CI secrets live in the GitHub secret store (ADR 0005).
 
 ## 6.4 Client configuration

@@ -159,7 +159,7 @@ All paths are under `/api/v1`. The module column is the backend module that owns
 **`PUT /attempts/{id}/work`**: `{ "version": 7, "work": { … } }` → `200 { "version": 8, "updatedAt": "…" }`.
 - **The whole document every time.** The client debounces autosave and keeps one request in flight.
 - Allowed while `status = in_progress`, at any step:
-  - before the twist step, `decomposition` and `solution` can change;
+  - before the twist step, `answers`, `decomposition` and `solution` can change;
   - at the twist step, only `twist` can change.
 - Validated against the `work` JSON Schema.
 - A change to a locked part → `409` `invalid-state`.
@@ -167,7 +167,7 @@ All paths are under `/api/v1`. The module column is the backend module that owns
 **`POST /attempts/{id}/step`**: `{ "version": 8, "step": "twist" }` → the full attempt.
 - **Allowed targets:** `task`, `decomposition`, `solution` and `twist`. `review` and `summary` are set only by submit.
 - Moves `currentStep` forward only, and skipping steps forward is allowed (e.g. skipping the briefing). Moving back → `409` `invalid-state`. The client can still *show* earlier steps; it just doesn't change `currentStep`.
-- **Moving to `twist` locks `decomposition` and `solution`,** so the client confirms it with the user first.
+- **Moving to `twist` locks `answers`, `decomposition` and `solution`,** so the client confirms it with the user first.
   - The server sets `work.twist.twistId` and returns `twistContent`.
   - A task without a twist → `409` `invalid-state`.
 
@@ -222,9 +222,9 @@ All paths are under `/api/v1`. The module column is the backend module that owns
 - Output that doesn't match the schema → `422` `summary-invalid`, and nothing is stored. The client retries the summary turn (the retry policy is M1.3).
 - With a backend executor, the summary is the last turn of `POST …/turns` instead.
 
-**`POST /review-sessions/{id}/abandon`**: `{ "version": 3, "failureReason": null }`.
+**`POST /review-sessions/{id}/abandon`**: `{ "version": 3 }`.
 - The session ends, and the attempt goes back to `review_pending`.
-- With a `failureReason` (e.g. the summary failed validation after every retry), the session status is `failed` instead of `abandoned`. *(Pending owner decision: keep `failed` this way, or drop the `failed` status and `failure_reason` from §1.3.)*
+- This also covers a review that can't finish, e.g. a summary that failed validation after every retry. The client logs the reason; there's no `failed` status (owner decision).
 
 ## 2.7 What is shared, and where it is checked
 - **The backend's Java records are the source of the contract.** springdoc generates the OpenAPI document from them. It's committed as `api/openapi.json`, and CI fails if it changes without being committed ([ADR 0017](../adr/0017-api-contract-approach.md)).

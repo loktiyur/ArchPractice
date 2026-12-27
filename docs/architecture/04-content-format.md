@@ -2,7 +2,7 @@
 
 Roadmap part M1.4 ([#7](https://github.com/loktiyur/ArchPractice/issues/7)). Decision record: [ADR 0018](../adr/0018-content-format.md) (Proposed). It builds on [ADR 0008](../adr/0008-storage.md) (content is files packaged into the backend) and the data model in [architecture.md §1](../architecture.md#1-data-model).
 
-**Status:** proposed. Items marked **(pending owner decision)** carry a recommendation and wait for the owner; they are collected in [4.13](#413-open-decisions). Items marked **verify** are facts to check when implementing.
+**Status:** agreed. The owner's decisions are in [4.13](#413-owner-decisions). Items marked **verify** are facts to check when implementing.
 
 **Not covered here:** prompt templates and their location (M1.3), the grading formula (M5.3), the final `work` document schemas (M5–M7), the API DTOs (M1.2).
 
@@ -14,7 +14,7 @@ Roadmap part M1.4 ([#7](https://github.com/loktiyur/ArchPractice/issues/7)). Dec
 - **Enum values are lowercase `snake_case`**, the same in YAML and in the API (e.g. `type: a`, `format: customer_email`). IDs are kebab-case (4.8).
 - **Plus cross-reference rules** that a schema can't express ([4.10](#410-validation-rules-beyond-the-schema)).
 - **One validator, two places:** the backend's `content` module validates everything **at startup** and refuses to start on any error. **CI runs the same code** (as a backend test in `check`), so a broken file never reaches `main`.
-- **Libraries** (adding them needs the owner's approval; **pending owner decision**):
+- **Libraries** (approved by the owner):
 
   | Need | Recommendation | Checked |
   |---|---|---|
@@ -31,7 +31,7 @@ content/
     task.schema.json
     codebase.schema.json
     rubric-areas.schema.json
-  rubric-areas.yaml             shared rubric-area catalog (pending owner decision, 4.6)
+  rubric-areas.yaml             shared rubric-area catalog (4.6)
   tasks/
     clinic-booking.yaml         one file per task; file name = task id
     eshop-discount-codes.yaml
@@ -42,7 +42,7 @@ content/
         build.gradle
         src/main/java/…
 ```
-- **One YAML file per task** (pending owner decision): the hash input is obvious, and a task is reviewed in one diff. The alternative, a folder per task with long Markdown in `.md` files, is easy to add later if files get too long.
+- **One YAML file per task**: the hash input is obvious, and a task is reviewed in one diff. The alternative, a folder per task with long Markdown in `.md` files, is easy to add later if files get too long.
 - **Schemas live with the content**, because both the startup validator and the CI test read them from the same place.
 - **Prompt templates are not here.** Where they live is decided in M1.3.
 - **Everything under `content/` is packaged into the backend artifact**, never into the client ([ADR 0008](../adr/0008-storage.md)).
@@ -94,13 +94,13 @@ A task that supports Level 1 or 2 has `questions`. **Level 2 uses the same quest
 | `options[].explanation` | R | Required on **every** option: why it does or doesn't fit **this** case. The summary stores each question's options with their correctness and explanation, so old results still display after content changes ([§1.3](../architecture.md#attempt_summary-module-exercise)) |
 | `retired` | – | Optional, on questions only, not options (4.8) |
 
-- **Decomposition at Levels 1 and 2 is asked through questions** with `step: decomposition` (e.g. "Which subtasks belong in the first release?"), so one grading rule covers everything (pending owner decision: see 4.13, item 3; it changes the [§1.4](../architecture.md#14-the-work-document) sketch).
+- **Decomposition at Levels 1 and 2 is asked through questions** with `step: decomposition` (e.g. "Which subtasks belong in the first release?"), so one grading rule covers everything (owner decision, 4.13 item 3; it changed the [§1.4](../architecture.md#14-the-work-document) sketch).
 - **This means Levels 1 and 2 have no editable decomposition tree**, a change from step 3 of the [product spec](../product-spec.md#exercise-flow) ("an editable tree or list") that the owner must confirm. The tree stays at Level 3.
 
 ### Twist
 | Field | Vis. | Why it exists |
 |---|---|---|
-| `twist` | – | Optional, **at most one per task** (pending owner decision). An object, so it has a stable `id` for `work.twist.twistId` |
+| `twist` | – | Optional, **at most one per task**. An object, so it has a stable `id` for `work.twist.twistId` |
 | `twist.id`, `twist.title` | S | |
 | `twist.text` | S | Markdown. Shown only when the attempt reaches the twist step, so it stays a surprise (hidden in the UI only, like everything else) |
 | `twist.questions` | S / H / R | Same shape as `questions`, without `step`. Required if the task supports Level 1 or 2 |
@@ -120,7 +120,7 @@ A task that supports Level 1 or 2 has `questions`. **Level 2 uses the same quest
 - **Plain text:** IDs, titles, enum values, `url`, `licence`.
 
 ## 4.6 Rubric areas: a shared catalog
-**Recommendation (pending owner decision):** one file, `content/rubric-areas.yaml`, defines each area once; tasks pick areas and set weights and task-specific criteria.
+**Decision:** one file, `content/rubric-areas.yaml`, defines each area once; tasks pick areas and set weights and task-specific criteria.
 
 ```yaml
 schemaVersion: 1
@@ -169,7 +169,7 @@ areas:
   | codebase `id`, module `id` | all codebases / its codebase |
 
 - **The rule:** a published ID is **never reused for something else and never deleted.** In-progress attempts refer to question, option and twist IDs in their `work` document, and summaries refer to area and question IDs.
-- **To stop using a task or a question, mark it `retired: true`** (pending owner decision; the alternative is no removal at all). It stays in the file, isn't offered to new attempts, and existing attempts still resolve their IDs. Options and twists can't be retired; a wrong option is fixed by editing its text, and a twist is replaced by a new one with a new `id`.
+- **To stop using a task or a question, mark it `retired: true`** (owner decision). It stays in the file, isn't offered to new attempts, and existing attempts still resolve their IDs. Options and twists can't be retired; a wrong option is fixed by editing its text, and a twist is replaced by a new one with a new `id`.
   - **Retired task:** `GET /tasks` hides it; `GET /tasks/{id}` still serves it, for existing attempts; `POST /attempts` rejects it with `unknown-task`.
   - **Retired question:** not shown in new attempts. How grading treats it in an in-progress attempt is set in M5.3.
 - **Enforcement: one CI test.** It reads the content as it is on `origin/main` (`git show`), extracts every published ID, and fails if any of them is missing from the PR's content, unless it is marked `retired`. No ID list is kept in the repository. The details (fetching `origin/main` in the CI checkout) are part of M4.2.
@@ -399,10 +399,10 @@ expectedImpact:
 ```
 - **New files:** `expectedImpact.files` lists only **existing** files (rule 4). Files a good solution adds, such as a new migration, are described in the reference solutions.
 
-## 4.13 Open decisions
-All **pending owner decision**; the recommendation is first.
+## 4.13 Owner decisions
+All recommendations were accepted by the owner on 2026-12-27.
 
-| # | Question | Options | Recommendation |
+| # | Question | Options | Decision |
 |---|---|---|---|
 | 1 | Rubric areas | (a) shared catalog `rubric-areas.yaml`; (b) inline per task | (a): same IDs and titles across tasks, needed by the later skill map |
 | 2 | Task file shape | (a) one YAML file per task; (b) a folder per task with long text in `.md` files | (a): one diff per task, obvious hash input; (b) can be added later |

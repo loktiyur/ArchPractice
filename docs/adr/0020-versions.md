@@ -1,6 +1,6 @@
 # 0020: Pinned versions and the version policy
 
-- **Status**: Proposed
+- **Status**: Accepted (2026-12-27)
 - **Date**: 2026-12-26
 
 ## Context
@@ -67,7 +67,7 @@ Constraints from earlier ADRs:
 - The M2 skeleton starts from these numbers. The "verify" items above are checked in that PR; any change is made in this ADR.
 - One JDK, one place for versions, and automated updates keep the upgrade work small.
 - Spring Boot 4.x and Testcontainers 2.x are recent, so some blog posts and training data will describe the older APIs. Check the docs (context7) before writing code.
-- **Pending owner decision:** the JDK (25), Spring Boot (4.2.1) and PostgreSQL (18) choices above are recommendations. Status changes to Accepted when the owner approves.
+- **Owner decision (2026-12-27):** JDK 25, Spring Boot 4.2.1, PostgreSQL 18, and Flyway as managed by Spring Boot.
 
 ## Sources
 - endoflife.date API: Spring Boot, Gradle, Kotlin, PostgreSQL, Eclipse Temurin.

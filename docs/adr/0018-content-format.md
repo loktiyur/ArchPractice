@@ -1,6 +1,6 @@
 # 0018: Content format: YAML validated by JSON Schema, one file per task, hashed snapshots
 
-- **Status**: Proposed
+- **Status**: Accepted (2026-12-27)
 - **Date**: 2026-12-26
 
 ## Context
@@ -32,12 +32,12 @@ The details are in [architecture/04-content-format.md](../architecture/04-conten
 - **Enum values are lowercase `snake_case`** in YAML and in the API (e.g. `type: a`, `format: customer_email`); IDs are kebab-case.
 - **`schemaVersion`** in every file; the backend accepts exactly one version per file kind, because content and code ship together.
 - **Layout:**
-  - `content/tasks/<id>.yaml`, one file per task (pending owner decision);
+  - `content/tasks/<id>.yaml`, one file per task;
   - `content/codebases/<id>/codebase.yaml` plus `files/` (a plain folder snapshot; every committed file is served, with no ignore list);
-  - `content/rubric-areas.yaml`, a shared rubric-area catalog (pending owner decision);
+  - `content/rubric-areas.yaml`, a shared rubric-area catalog;
   - `content/schemas/`.
 - **Visibility classes:** public, shown at its step (the twist), revealed in the summary (correct options and explanations), hidden (rubric, reference solutions, expected impact, scoring fields). The API builds the public view from an **allowlist**, so new fields are hidden by default.
-- **Stable IDs:** a published ID (merged to `main`) is never reused or deleted; tasks and questions that are no longer used are marked `retired: true` (pending owner decision). A retired task is hidden from `GET /tasks`, still served by `GET /tasks/{id}` for existing attempts, and rejected by `POST /attempts` with `unknown-task`. One CI test extracts the published IDs from `origin/main` and fails if any is missing from the PR, unless it is retired.
+- **Stable IDs:** a published ID (merged to `main`) is never reused or deleted; tasks and questions that are no longer used are marked `retired: true`. A retired task is hidden from `GET /tasks`, still served by `GET /tasks/{id}` for existing attempts, and rejected by `POST /attempts` with `unknown-task`. One CI test extracts the published IDs from `origin/main` and fails if any is missing from the PR, unless it is retired.
 - **Content hash:** `sha256:` + SHA-256 over sorted lines of `<path>\0<sha256 of file bytes>`, covering the task file, the rubric catalog and, for Type B, the codebase manifest and every snapshot file. Raw bytes; LF line endings enforced by `.gitattributes` (`* text=auto eol=lf`). Computed once, at startup, from the loaded files.
 - **Libraries** (pending owner approval as new dependencies): `jackson-dataformat-yaml` and `com.networknt:json-schema-validator` (2.x for Jackson 2, 3.x for Jackson 3; the line follows the Spring Boot version chosen in M1.6).
 
