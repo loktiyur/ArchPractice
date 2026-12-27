@@ -95,7 +95,7 @@ A task that supports Level 1 or 2 has `questions`. **Level 2 uses the same quest
 | `retired` | – | Optional, on questions only, not options (4.8) |
 
 - **Decomposition at Levels 1 and 2 is asked through questions** with `step: decomposition` (e.g. "Which subtasks belong in the first release?"), so one grading rule covers everything (owner decision, 4.13 item 3; it changed the [§1.4](../architecture.md#14-the-work-document) sketch).
-- **This means Levels 1 and 2 have no editable decomposition tree**, a change from step 3 of the [product spec](../product-spec.md#exercise-flow) ("an editable tree or list") that the owner must confirm. The tree stays at Level 3.
+- **This means Levels 1 and 2 have no editable decomposition tree** (confirmed by the owner; step 3 of the [product spec](../product-spec.md#exercise-flow) is updated). The tree stays at Level 3.
 
 ### Twist
 | Field | Vis. | Why it exists |
@@ -406,7 +406,7 @@ All recommendations were accepted by the owner on 2026-12-27.
 |---|---|---|---|
 | 1 | Rubric areas | (a) shared catalog `rubric-areas.yaml`; (b) inline per task | (a): same IDs and titles across tasks, needed by the later skill map |
 | 2 | Task file shape | (a) one YAML file per task; (b) a folder per task with long text in `.md` files | (a): one diff per task, obvious hash input; (b) can be added later |
-| 3 | Level 1/2 decomposition | (a) questions with `step: decomposition`; (b) options attached to tree nodes, as in the [§1.4](../architecture.md#14-the-work-document) sketch | (a): one grading rule. It means **no editable tree at Levels 1–2**, a change from product-spec step 3 that the owner must confirm. Then `work.decomposition` nodes need no `selectedOptionIds`; answers go in one `answers` list keyed by `questionId` (M5 updates §1.4) |
+| 3 | Level 1/2 decomposition | (a) questions with `step: decomposition`; (b) options attached to tree nodes, as in the [§1.4](../architecture.md#14-the-work-document) sketch | (a): one grading rule. It means **no editable tree at Levels 1–2** (confirmed by the owner). Then `work.decomposition` nodes need no `selectedOptionIds`; answers go in one `answers` list keyed by `questionId` (M5 updates §1.4) |
 | 4 | Twists per task | (a) at most one; (b) a list, one picked per attempt | (a) for the MVP. The `id` already allows replacing it later |
 | 5 | Removing content | (a) `retired: true` on tasks and questions; (b) never remove anything | (a): old attempts keep resolving, new ones don't see it |
 | 6 | New dependencies | `jackson-dataformat-yaml` + `networknt json-schema-validator` (4.1) | Approve both; their major line follows M1.6 |
