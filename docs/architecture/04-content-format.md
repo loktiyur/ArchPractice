@@ -129,6 +129,9 @@ areas:
     title: Requirements coverage
     description: Every stated need is addressed; nothing important is missing.
     appliesTo: [a, b]
+    resources:                  # optional: curated study links for review summaries
+      - title: User story mapping
+        url: https://example.com/story-mapping
   - id: migration-safety
     title: Migration safety
     description: Existing data and running users are safe during the change.
@@ -139,6 +142,7 @@ areas:
 ```
 - **Why a catalog:** the content model already lists a fixed set of areas for all tasks, plus four for Type B. One definition keeps IDs and titles identical across tasks, which the later skill map needs (scores are compared per area across tasks).
 - **Alternative:** areas defined inline in each task (`{id, title, weight, criteria}`). No extra file, but titles drift and the same area gets different IDs.
+- **`resources`** (optional): curated study links, each `{title, url}`. With the task's briefing links, they are the only links a review summary may give ([§3.7](03-review-flow.md#37-the-summary)).
 - **Area IDs are published IDs** (4.8). The summary stores the area title, so old results still display after a title change.
 
 ## 4.7 Visible and hidden fields
@@ -226,8 +230,10 @@ The validator applies these after the schema check, and reports all errors at on
 | 11 | 1–3 reference solutions; briefing has 3–5 concepts with 1–2 links each |
 | 12 | Links are absolute `https://`; Markdown fields contain no raw HTML (a simple check) |
 | 13 | Snapshot files: UTF-8 text, within the limits in 4.9, no symlinks |
-| 15 | Every enum value is lowercase `snake_case` (enforced by the schema's `enum` lists) |
 | 14 | YAML: no duplicate keys, anchors, aliases, custom tags or multiple documents per file |
+| 15 | Every enum value is lowercase `snake_case` (enforced by the schema's `enum` lists) |
+| 16 | The files in `expectedImpact.files` add up to at most 60 KB, so the review context always fits ([§3.5](03-review-flow.md#35-what-goes-into-context-and-turn)) |
+| 17 | Every `resources[].url` in `rubric-areas.yaml` is an absolute `https://` URL, and no URL appears twice ([§3.7](03-review-flow.md#37-the-summary)) |
 
 - Rule 14 keeps files plain and predictable (duplicate-key detection in the YAML parser: **verify**).
 - The checked-in content must also satisfy the MVP goals (6 tasks, 3 per type, 2 codebases in different stacks, 2 with tech-spec constraints). That is a review checklist item for M8.2, not a validator rule.

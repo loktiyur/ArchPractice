@@ -46,7 +46,7 @@ A request can be sent again after a timeout without creating duplicates.
 | Post a review message | The message UUID, plus `expectedSeq` ([§1.3](../architecture.md#review_message-module-review)) |
 | Run a backend turn | The client's `turnId`. Sent again after it finished → the stored message, without running the executor again. Sent again while it is still running → `409` `invalid-state` |
 | Save work, change step, submit, abandon | The `version` check: a repeat of an already applied change gets `409`. The client then re-reads the attempt, compares it with what it sent, and sees that the change was applied |
-| Finish a review | `attempt_summary.attempt_id` is unique: a repeat returns the stored summary. A rejected summary (`422`) stores nothing, so the retry can reuse its `turnId` with new content |
+| Finish a review | `attempt_summary.attempt_id` is unique: a repeat returns the stored summary. A rejected summary (`422`) stores nothing; the re-run is a new run with a new `turnId` |
 | Delete an attempt | `DELETE` of a missing attempt → `204` too |
 
 ## 2.5 Errors: RFC 9457 problem details
@@ -197,10 +197,10 @@ All paths are under `/api/v1`. The module column is the backend module that owns
 **`GET /review-sessions/{id}`**: the session (`status`, `failureReason`, `version`, `nextSeq`) with all its messages in `seq` order. A second device uses this to catch up.
 
 **`GET /review-sessions/{id}/turn-request`**: for the **Claude Code executor** on desktop.
-- Returns `{ "expectedSeq": 4, "kind": "opening" | "follow_up" | "summary" | "summary_repair", "bundle": { … } }`. The bundle is described in [§3.4](03-review-flow.md#34-the-prompt-bundle).
+- Returns `{ "expectedSeq": 4, "kind": "opening" | "follow_up" | "summary", "bundle": { … } }`, with `Cache-Control: no-store`. The bundle is described in [§3.4](03-review-flow.md#34-the-prompt-bundle).
 - **`?kind=summary`** asks for the verdict. That is allowed once the user has replied at least once. Without the parameter, the backend picks the kind from the session state ([§3.3](03-review-flow.md#33-the-turn-sequence)); a question turn while the reviewer is waiting for the user → `409 invalid-state`.
 - It contains hidden content. That is the one place it leaves the backend before the summary.
-- `summary` and `summary_repair` mean the reviewer should now write the final summary; the bundle then has an `outputSchema`.
+- `summary` means the reviewer should now write the final summary; the bundle then has an `outputSchema`. After the last question turn, the backend returns `summary` by itself ([§3.3](03-review-flow.md#33-the-turn-sequence)).
 
 **`POST /review-sessions/{id}/messages`**: one message.
 ```json
@@ -210,20 +210,22 @@ All paths are under `/api/v1`. The module column is the backend module that owns
 - User messages have `role: user` and `executor: null`.
 - **Response:** `201` with the stored message (or `200` if it's a resend).
 - **Conflicts:** a stale `expectedSeq` → `409` `transcript-moved`; a reused `id` with different content → `409` `id-conflict`.
+- Posting a message doesn't change the session's `version`; `expectedSeq` protects the transcript. A reviewer message after the turn limit → `409 invalid-state`; a user message over 4,000 characters → `400 validation-failed`. For `role: reviewer`, `executor` is set by the server from the endpoint (`claude_code`), not trusted from the body.
 
 **`POST /review-sessions/{id}/turns`**: for **backend executors** (Claude API, fake).
 - Request: `{ "turnId": "<uuid>", "expectedSeq": 4, "kind": null }`. `kind` is null, or `summary` to ask for the verdict.
 - **Errors before the stream starts** are normal `problem+json` responses.
 - **On success,** the response is `text/event-stream`: the reviewer's text as it is produced, then the stored message or summary. An error during the stream is an `error` event that carries the same problem JSON. The events are in [§3.8](03-review-flow.md#38-server-run-turns-the-sse-events).
-- Resends are covered in 2.4.
+- **Resending a `turnId`:** while it's still running → `409 invalid-state`. Once it has finished → a short stream with only the `message` or `summary` event. A client disconnect doesn't cancel the turn: it finishes and is stored ([§3.8](03-review-flow.md#38-server-run-turns-the-sse-events)).
 
-**`POST /review-sessions/{id}/summary`**: `{ "turnId": "<uuid>", "expectedSeq": 9, "content": "<the reviewer's raw summary output>", "executor": "claude_code", "model": "…" }`
-- The backend validates and parses the summary, stores it as the final reviewer message, and in one transaction:
-  1. inserts the `attempt_summary`;
-  2. marks the session `completed`;
+**`POST /review-sessions/{id}/summary`**: `{ "turnId": "<uuid>", "expectedSeq": 9, "content": "<the summary JSON>", "templateVersion": "3f9a1c2b4d5e", "model": "…", "meta": { … } }`
+- `templateVersion` echoes the bundle's. `executor` is set by the server (`claude_code` for this endpoint), not taken from the body.
+- The backend validates the summary ([§3.7](03-review-flow.md#37-the-summary)), stores it as the final reviewer message (the canonical JSON; the transcript shows its `verdict`), and in one transaction, locking the session and then the attempt:
+  1. marks the session `completed`;
+  2. inserts the `attempt_summary`, computed by `exercise`;
   3. marks the attempt `completed`.
 - Returns `201` with the summary.
-- Output that doesn't match the schema → `422` `summary-invalid`, and nothing is stored. The client runs a `summary_repair` turn: at most 2 repairs, then it ends the session as `failed` ([§3.3](03-review-flow.md#33-the-turn-sequence)).
+- Output that doesn't pass validation → `422` `summary-invalid` with `errors: [{ "pointer", "message" }]`, and nothing is stored. The client runs the summary again with a new `turnId`: at most 2 re-runs, then it ends the session as `failed`, with the reason ([§3.3](03-review-flow.md#33-the-turn-sequence)).
 - With a backend executor, the summary is the last turn of `POST …/turns` instead.
 
 **`POST /review-sessions/{id}/abandon`**: `{ "version": 3, "failureReason": null }`.

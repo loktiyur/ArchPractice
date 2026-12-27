@@ -16,7 +16,7 @@ User data lives in the backend's PostgreSQL ([ADR 0008](0008-storage.md)), and o
 ## Decision
 Option 1. In `~/Library/Application Support/ArchPractice/`:
 - `settings.json`: the `claude` path;
-- `pending-turns/<turnId>.json`: one file per unconfirmed turn, deleted once the backend confirms it.
+- `pending-turns/<turnId>.json`: one file per unconfirmed turn (`turnId`, `kind`, `expectedSeq`, `content`, `model`, `meta`, `templateVersion`, `rerunCount`), deleted once the backend confirms it.
 
 Writes are atomic (temp file + rename). Unknown keys are ignored when reading. No secrets in these files. No local database.
 

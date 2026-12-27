@@ -145,18 +145,19 @@ sealed interface ApiError {
 
 ## 5.5 Review on the client
 
-`ReviewSession` (ADR 0014) hides where a turn runs; the screen only sees `Flow<ReviewEvent>` (`TurnStarted`, `TextDelta`, `TurnCompleted`, `TurnFailed`, `TranscriptReloaded`, `Completed`).
+`ReviewSession` (ADR 0014) hides where a turn runs; the screen only sees `Flow<ReviewEvent>` (`TurnStarted` (with `seq` and `kind`), `TextDelta`, `TurnCompleted`, `TurnFailed`, `TranscriptReloaded`, `Completed`).
 
 - **Starting:** create the session with a device UUID (safe to retry). `409 invalid-state` with `activeSessionId` means another session is active: join it (`GET /review-sessions/{id}`).
 - **Reviewer turn:** one at a time (Send disabled, guarded by a flag). In the MVP the desktop always uses Claude Code; tests use fakes. A user choice of executor comes with the Claude API executor.
   1. `GET …/turn-request` → `{expectedSeq, kind, bundle}`.
   2. Run `TurnExecutor.run(bundle)` with a new turn UUID (`kotlin.uuid`; UUIDv7 **verify**, §1.6), forwarding text deltas.
-  3. Write a `PendingTurn` to `PendingTurnStore` (ADR 0019), then post it: `opening` / `follow_up` → `POST …/messages`; `summary` / `summary_repair` → `POST …/summary`. Summary turns don't stream: the bubble shows "Writing the summary…" ([§3.4](03-review-flow.md#34-the-prompt-bundle)).
-  - **"Get the verdict" button:** enabled after the user's first reply; it requests `turn-request?kind=summary`.
-  4. `2xx` (or the stored message on a re-post) → delete the pending turn. Network error → keep it; re-post on session open and at app start. `409 transcript-moved` (with `nextSeq`) → discard it and reload the transcript. `422 summary-invalid` → run a `summary_repair` turn; after 2 failed repairs, end the session as `failed` with the reason.
-- **Server-run turns** (Fake now, Claude API later) stream over SSE (§5.4).
+  3. Write a `PendingTurn` to `PendingTurnStore` (ADR 0019), then post it: `opening` / `follow_up` → `POST …/messages`; `summary` → `POST …/summary`. Summary turns don't stream: the bubble shows "Writing the summary…" ([§3.4](03-review-flow.md#34-the-prompt-bundle)).
+  - **"Get the verdict" button:** enabled once the user has replied once and while no turn runs (`turnState == Idle`), hidden once the summary has started; it requests `turn-request?kind=summary`. At the turn limit the backend returns `summary` by itself, so the client just asks for the next turn ([§3.3](03-review-flow.md#33-the-turn-sequence)).
+  4. `2xx` (or the stored message on a re-post) → delete the pending turn. Network error → keep it; re-post on session open and at app start. `409 transcript-moved` (with `nextSeq`) → discard it and reload the transcript. `422 summary-invalid` → run the summary again with a new turn UUID (the rejected one is dropped); after 2 failed re-runs, end the session as `failed`, with the reason.
+- **Server-run turns** (Fake now, Claude API later) stream over SSE (§5.4). Mapping: `turn_started` → `TurnStarted`; `text_delta` → `TextDelta`; `message` and `summary` → `TurnCompleted`; `error` → `TurnFailed`. `: ping` comment lines are ignored (whether Ktor's SSE plugin drops them itself is checked in M2.5).
 - **User turns** are posted the same way (device UUID + `expectedSeq`).
 - **Abandon review:** `POST /review-sessions/{id}/abandon` with `version`; the attempt goes back to `review_pending`. Abandoning the attempt is refused while `in_review`, so the client abandons the session first, then the attempt.
+- **`PendingTurn` file:** `turnId`, `kind`, `expectedSeq`, `content`, `model`, `meta`, `templateVersion` and `rerunCount`; the endpoint follows from `kind`. After a crash, a pending summary that returns `422` continues the re-run count from the file.
 - **Failed review:** when the review can't finish (e.g. the summary still fails validation after the retries), the client ends the session with a `failureReason`, so it is stored as `failed`.
 - **Review history:** the attempt screen lists its sessions (`GET /attempts/{id}/review-sessions`) with their status and failure reason. Each one opens read-only, so past discussions, failed ones included, stay readable.
 - **Executor check** on entering the screen: "not installed", "not logged in", "plan limit reached" each get their own message with a link to Settings.
@@ -204,12 +205,12 @@ Cancelling the collecting coroutine cancels the turn. Implementation: `desktopAp
 | Concern | Design |
 |---|---|
 | **Finding `claude`** | The Settings path, else known install locations (`~/.local/bin`, `~/.claude/local`, `/opt/homebrew/bin`, `/usr/local/bin`; final list in M7.4). Finder apps don't get the shell's `PATH` |
-| **Command** | `claude -p --output-format stream-json --verbose --include-partial-messages --tools "" --disallowedTools "mcp__*" --strict-mcp-config --no-session-persistence --system-prompt-file <tmp>/system.md`. **Never `--bare`**: it skips the subscription login. No `--resume` |
-| **Input** | Reviewer instructions in `system.md` inside the temp folder; the turn prompt on **stdin**, then stdin is closed |
-| **Isolation** | Working folder: a new empty temp folder, deleted in `finally`. No built-in tools, no MCP tools or servers. Keeping the user's hooks and `CLAUDE.md` out (`--setting-sources`, `--safe-mode`): **verify** in M7.4 |
-| **Output** | stdout line by line (only complete lines), parsed by `type`: `stream_event` text deltas → `TextDelta`; `assistant` → full text (fallback); `result` → `Completed`, or `Failed` if `is_error`. Unknown types skipped, malformed lines logged. stderr → `client.log` (no prompt or answer text) |
-| **Errors** | A `system` event with subtype `api_retry` whose `error` is `authentication_failed` → "not logged in", `rate_limit` → "plan limit reached"; plus `is_error` on `result`. Confirm with recorded samples (M7.4) |
-| **Timeouts** | Constants: first output 60 s, whole turn 5 min. On timeout: kill, `TimedOut`, Retry |
+| **Command** | Question turns: `claude -p --output-format stream-json --verbose --include-partial-messages` plus the common flags. Summary turns (`bundle.outputSchema != null`): `claude -p --output-format json --json-schema <schema>` plus the common flags. **Common flags:** `--safe-mode --max-turns 1 --tools "" --disallowedTools "mcp__*" --strict-mcp-config --no-session-persistence --system-prompt-file <tmp>/system.md`. **Never `--bare`**: it skips the subscription login. No `--resume`. `ANTHROPIC_*` variables are removed from the environment; `maxOutputTokens` → `CLAUDE_CODE_MAX_OUTPUT_TOKENS` (**verify**) ([§3.10](03-review-flow.md#310-integrity-and-security)) |
+| **Input** | `bundle.system` in `system.md` inside the temp folder; `context` + blank line + `turn` written to **stdin** as UTF-8, then stdin is closed. stdout and stderr are drained in **separate coroutines** while writing, because a 35k-token prompt can block on a full pipe |
+| **Isolation** | Working folder: `Files.createTempDirectory("archpractice-turn-")` (owner-only, `0700`), deleted in `finally`; stale `archpractice-turn-*` folders are swept at app start. Only `system.md` (no hidden content) is written there. `--safe-mode` keeps the user's CLAUDE.md, hooks, plugins and MCP servers out: a pass/fail check with a hostile `~/.claude` in M7.4 ([§3.10](03-review-flow.md#310-integrity-and-security)) |
+| **Output** | **Question turns:** stdout line by line (only complete lines), parsed by `type`: `stream_event` text deltas → `TextDelta`; `assistant` → full text (fallback); `result` → `Completed`, or `Failed` if `is_error`. **Summary turns:** one JSON object; `structured_output` if present → its JSON is the `content` posted to `POST …/summary`, one `Completed`, no deltas; absent → `Failed` (run again). Unknown types skipped; a malformed line is logged by length only. stderr is logged only when a run fails, at most 20 lines. Both modes are recorded as contract-test samples in M7.4 |
+| **Errors** | Question turns: a `system` event with subtype `api_retry` whose `error` is `authentication_failed` → "not logged in", `rate_limit` → "plan limit reached"; plus `is_error` on `result`. Summary turns (JSON mode, no `api_retry` events): `is_error` plus the `result` text and the exit code (**verify** in M7.4) |
+| **Timeouts** | Constants: first output 60 s; whole question turn 5 min; whole summary turn 10 min (no streamed output to watch). On timeout: kill, `TimedOut`, Retry |
 | **Cancel / quit** | Snapshot `process.descendants()` first (orphans move to `launchd`), `destroy()` them and the process, `destroyForcibly()` after 2 s |
 | **Retry** | A new run with a **new** turn UUID; the UUID is fixed once a run completes, so re-posting it is safe |
 
