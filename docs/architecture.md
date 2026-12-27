@@ -79,6 +79,7 @@ erDiagram
         text status
         text prompt_template_version
         text task_content_hash
+        text failure_reason
         timestamptz ended_at
         bigint version
         timestamptz created_at
@@ -161,14 +162,15 @@ The result shown on the summary screen. **At most one per attempt** (`attempt_id
 | `created_at` | `timestamptz` | not null, set by the database. Also the attempt's completion time |
 
 #### `review_session` (module `review`)
-One AI review discussion of one attempt ([ADR 0001](adr/0001-ai-reviewer-engines.md)). An attempt may have several sessions if earlier ones were abandoned, but only one can complete.
+One AI review discussion of one attempt ([ADR 0001](adr/0001-ai-reviewer-engines.md)). An attempt may have several sessions if earlier ones failed or were abandoned, but only one can complete.
 
 | Column | Type | Rules |
 |---|---|---|
 | `id` | `uuid` | PK, generated on the device, so starting a review is safe to retry |
 | `attempt_id` | `uuid` | not null |
 | `user_id` | `uuid` | not null. Composite FK (`attempt_id`, `user_id`) → `attempt (id, user_id)` **on delete cascade**, so the session's owner always matches the attempt's owner |
-| `status` | `text` | not null, check in (`active`, `completed`, `abandoned`). There's no separate `failed` status: a session that can't finish is abandoned, and the reason goes to the log (owner decision) |
+| `status` | `text` | not null, check in (`active`, `completed`, `failed`, `abandoned`). `failed` = the review couldn't finish (e.g. the summary failed validation after every retry); `abandoned` = the user stopped it |
+| `failure_reason` | `text` | null; set only when `status = failed`. Shown to the user next to the session |
 | `prompt_template_version` | `text` | not null |
 | `task_content_hash` | `text` | not null |
 | `ended_at` | `timestamptz` | null |
@@ -259,7 +261,7 @@ All of a user's answers for one attempt are **one `jsonb` document** ([ADR 0016]
 | `in_progress` | submit, Level 2/3 | `review_pending` | On mobile it waits here for a desktop review ([ADR 0015](adr/0015-ai-reviewer-on-mobile.md)) |
 | `review_pending` | review session started | `in_review` | |
 | `in_review` | session `completed` | `completed` | Summary with `source = ai_review` |
-| `in_review` | session `abandoned` | `review_pending` | The user can start a new session |
+| `in_review` | session `failed` / `abandoned` | `review_pending` | The user can start a new session |
 | any unfinished status | abandon | `abandoned` | |
 
 - **`completed` is final.** A completed attempt isn't reviewed again in the MVP (owner decision). To try again, the user starts a new attempt.
@@ -358,7 +360,7 @@ These details were checked in the Spring Data JDBC docs unless marked "verify".
 | 6 | Old content versions | **Summaries store their display data, and published content IDs never change** |
 | 7 | Account fields (`email`, …) | **Discussed in the authentication phase (M9)** |
 | 8 | Slimmer tables | **One `work` document instead of three answer columns; derived columns removed; hard deletes instead of soft deletes ([ADR 0009](adr/0009-sync-ready-data.md) amended); minimal `app_user`** |
-| 9 | Review session `failed` status | **Dropped**: a session that can't finish is abandoned; the reason is logged |
+| 9 | Review session `failed` status | **Kept, with `failure_reason`**, so the user can see later which reviews failed and why. Sessions and their messages are never deleted except with their attempt, so every past discussion, failed ones included, stays readable |
 | 10 | Decomposition at Levels 1–2 | **Asked as multiple-choice questions** (no editable tree); Level 3 keeps the free tree |
 
 ### 1.12 Follow-ups for other M1 parts

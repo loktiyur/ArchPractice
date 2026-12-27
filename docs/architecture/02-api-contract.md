@@ -100,6 +100,7 @@ All paths are under `/api/v1`. The module column is the backend module that owns
 | `POST /attempts/{id}/abandon` | exercise | Abandon an unfinished attempt |
 | `DELETE /attempts/{id}` | exercise | Delete an attempt and everything under it |
 | `POST /attempts/{id}/review-sessions` | review | Start a review session |
+| `GET /attempts/{id}/review-sessions` | review | All sessions of an attempt, newest first, including failed and abandoned ones |
 | `GET /review-sessions/{id}` | review | A session with its messages |
 | `GET /review-sessions/{id}/turn-request` | review | The prompt bundle for the next reviewer turn (Claude Code executor) |
 | `POST /review-sessions/{id}/messages` | review | Post a user message, or a reviewer turn from the client |
@@ -191,7 +192,9 @@ All paths are under `/api/v1`. The module column is the backend module that owns
 - If another session is active → `409` `invalid-state` with `activeSessionId`, so a second device can join that session instead.
 - The session records `promptTemplateVersion` and `taskContentHash`.
 
-**`GET /review-sessions/{id}`**: the session (`status`, `version`, `nextSeq`) with all its messages in `seq` order. A second device uses this to catch up.
+**`GET /attempts/{attemptId}/review-sessions`**: `{ "items": [ { "id", "status", "failureReason", "messageCount", "createdAt", "endedAt" } ] }`, newest first. The client uses it to show the history of an attempt's reviews, so past discussions, failed ones included, stay readable.
+
+**`GET /review-sessions/{id}`**: the session (`status`, `failureReason`, `version`, `nextSeq`) with all its messages in `seq` order. A second device uses this to catch up.
 
 **`GET /review-sessions/{id}/turn-request`**: for the **Claude Code executor** on desktop.
 - Returns `{ "expectedSeq": 4, "kind": "question" | "summary", "bundle": { … } }`. The bundle format is M1.3.
@@ -222,9 +225,9 @@ All paths are under `/api/v1`. The module column is the backend module that owns
 - Output that doesn't match the schema → `422` `summary-invalid`, and nothing is stored. The client retries the summary turn (the retry policy is M1.3).
 - With a backend executor, the summary is the last turn of `POST …/turns` instead.
 
-**`POST /review-sessions/{id}/abandon`**: `{ "version": 3 }`.
+**`POST /review-sessions/{id}/abandon`**: `{ "version": 3, "failureReason": null }`.
 - The session ends, and the attempt goes back to `review_pending`.
-- This also covers a review that can't finish, e.g. a summary that failed validation after every retry. The client logs the reason; there's no `failed` status (owner decision).
+- With a `failureReason` (e.g. the summary failed validation after every retry), the session status is `failed` instead of `abandoned`, and the reason is stored (owner decision).
 
 ## 2.7 What is shared, and where it is checked
 - **The backend's Java records are the source of the contract.** springdoc generates the OpenAPI document from them. It's committed as `api/openapi.json`, and CI fails if it changes without being committed ([ADR 0017](../adr/0017-api-contract-approach.md)).
