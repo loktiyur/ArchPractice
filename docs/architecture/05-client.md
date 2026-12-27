@@ -156,6 +156,8 @@ sealed interface ApiError {
 - **Server-run turns** (Fake now, Claude API later) stream over SSE (§5.4).
 - **User turns** are posted the same way (device UUID + `expectedSeq`).
 - **Abandon review:** `POST /review-sessions/{id}/abandon` with `version`; the attempt goes back to `review_pending`. Abandoning the attempt is refused while `in_review`, so the client abandons the session first, then the attempt.
+- **Failed review:** when the review can't finish (e.g. the summary still fails validation after the retries), the client ends the session with a `failureReason`, so it is stored as `failed`.
+- **Review history:** the attempt screen lists its sessions (`GET /attempts/{id}/review-sessions`) with their status and failure reason. Each one opens read-only, so past discussions, failed ones included, stay readable.
 - **Executor check** on entering the screen: "not installed", "not logged in", "plan limit reached" each get their own message with a link to Settings.
 - **State:** transcript, streaming text, input, `turnState` (`Idle`, `WaitingForReviewer`, `Streaming`, `Posting`, `Failed(canRetry)`, `TimedOut`). The streaming bubble re-renders Markdown at most every ~80 ms. When the session completes → `replaceTop(Summary)`.
 
