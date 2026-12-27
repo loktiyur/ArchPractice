@@ -9,7 +9,7 @@ This is the architecture of ArchPractice, built up during milestone M1 ([roadmap
 | 3. AI review flow | M1.3 | planned |
 | 4. Content format | M1.4 | planned |
 | 5. Client architecture | M1.5 | planned |
-| 6. Versions and configuration | M1.6 | planned |
+| [6. Versions and configuration](architecture/06-versions-config.md) | M1.6 | draft; owner decisions pending |
 
 ---
 
