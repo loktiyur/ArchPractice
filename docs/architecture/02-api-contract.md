@@ -185,7 +185,7 @@ All paths are under `/api/v1`. The module column is the backend module that owns
 **`DELETE /attempts/{id}`** → `204`. It's a hard delete, with no `version` needed; the client asks the user to confirm first.
 
 ### Review (`review`)
-**The review flow is designed in M1.3:** the turn sequence, the prompt bundle format, which codebase files the bundle includes, the SSE event names, the summary JSON schema, and **how the user ends the discussion and asks for the verdict**. This section fixes only the endpoints and their safety rules.
+**The review flow itself is in [§3](03-review-flow.md):** the turn sequence and kinds, the prompt bundle, the file selection, how the user asks for the verdict, the SSE events and the summary schema. This section fixes the endpoints and their safety rules.
 
 **`POST /attempts/{attemptId}/review-sessions`**: `{ "id": "<uuid from device>" }` → `201` with the session.
 - The attempt must be `review_pending`, and becomes `in_review`.
@@ -197,9 +197,10 @@ All paths are under `/api/v1`. The module column is the backend module that owns
 **`GET /review-sessions/{id}`**: the session (`status`, `failureReason`, `version`, `nextSeq`) with all its messages in `seq` order. A second device uses this to catch up.
 
 **`GET /review-sessions/{id}/turn-request`**: for the **Claude Code executor** on desktop.
-- Returns `{ "expectedSeq": 4, "kind": "question" | "summary", "bundle": { … } }`. The bundle format is M1.3.
+- Returns `{ "expectedSeq": 4, "kind": "opening" | "follow_up" | "summary" | "summary_repair", "bundle": { … } }`. The bundle is described in [§3.4](03-review-flow.md#34-the-prompt-bundle).
+- **`?kind=summary`** asks for the verdict. That is allowed once the user has replied at least once. Without the parameter, the backend picks the kind from the session state ([§3.3](03-review-flow.md#33-the-turn-sequence)); a question turn while the reviewer is waiting for the user → `409 invalid-state`.
 - It contains hidden content. That is the one place it leaves the backend before the summary.
-- `kind: summary` means the reviewer should now write the final summary.
+- `summary` and `summary_repair` mean the reviewer should now write the final summary; the bundle then has an `outputSchema`.
 
 **`POST /review-sessions/{id}/messages`**: one message.
 ```json
@@ -211,9 +212,9 @@ All paths are under `/api/v1`. The module column is the backend module that owns
 - **Conflicts:** a stale `expectedSeq` → `409` `transcript-moved`; a reused `id` with different content → `409` `id-conflict`.
 
 **`POST /review-sessions/{id}/turns`**: for **backend executors** (Claude API, fake).
-- Request: `{ "turnId": "<uuid>", "expectedSeq": 4 }`.
+- Request: `{ "turnId": "<uuid>", "expectedSeq": 4, "kind": null }`. `kind` is null, or `summary` to ask for the verdict.
 - **Errors before the stream starts** are normal `problem+json` responses.
-- **On success,** the response is `text/event-stream`: the reviewer's text as it is produced, then the stored message. An error during the stream is an `error` event that carries the same problem JSON. The event names are M1.3.
+- **On success,** the response is `text/event-stream`: the reviewer's text as it is produced, then the stored message or summary. An error during the stream is an `error` event that carries the same problem JSON. The events are in [§3.8](03-review-flow.md#38-server-run-turns-the-sse-events).
 - Resends are covered in 2.4.
 
 **`POST /review-sessions/{id}/summary`**: `{ "turnId": "<uuid>", "expectedSeq": 9, "content": "<the reviewer's raw summary output>", "executor": "claude_code", "model": "…" }`
@@ -222,7 +223,7 @@ All paths are under `/api/v1`. The module column is the backend module that owns
   2. marks the session `completed`;
   3. marks the attempt `completed`.
 - Returns `201` with the summary.
-- Output that doesn't match the schema → `422` `summary-invalid`, and nothing is stored. The client retries the summary turn (the retry policy is M1.3).
+- Output that doesn't match the schema → `422` `summary-invalid`, and nothing is stored. The client runs a `summary_repair` turn: at most 2 repairs, then it ends the session as `failed` ([§3.3](03-review-flow.md#33-the-turn-sequence)).
 - With a backend executor, the summary is the last turn of `POST …/turns` instead.
 
 **`POST /review-sessions/{id}/abandon`**: `{ "version": 3, "failureReason": null }`.

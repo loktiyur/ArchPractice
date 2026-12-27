@@ -6,7 +6,7 @@ This is the architecture of ArchPractice, built up during milestone M1 ([roadmap
 |---|---|---|
 | [1. Data model](#1-data-model) | M1.1 | agreed (owner decisions in 1.11) |
 | [2. API contract](architecture/02-api-contract.md) | M1.2 | agreed |
-| 3. AI review flow | M1.3 | planned |
+| [3. AI review flow](architecture/03-review-flow.md) | M1.3 | proposed; owner decisions pending |
 | [4. Content format](architecture/04-content-format.md) | M1.4 | agreed |
 | [5. Client architecture](architecture/05-client.md) | M1.5 | agreed |
 | [6. Versions and configuration](architecture/06-versions-config.md) | M1.6 | agreed |
@@ -70,6 +70,7 @@ erDiagram
         jsonb strengths
         jsonb weaknesses
         jsonb study_next
+        text verdict
         timestamptz created_at
     }
     REVIEW_SESSION {
@@ -158,7 +159,8 @@ The result shown on the summary screen. **At most one per attempt** (`attempt_id
 | `scores` | `jsonb` | not null. `[{"areaId", "areaTitle", "score", "maxScore", "weight", "comment"}]`. The area title is stored so old results still display after content changes |
 | `question_results` | `jsonb` | null; Level 1 and 2 only. `[{"questionId", "questionText", "points", "maxPoints", "options": [{"id", "text", "correct", "selected", "explanation"}]}]`. Options are stored with their explanations, so old results still display after content changes |
 | `strengths`, `weaknesses` | `jsonb` | not null. Arrays of strings |
-| `study_next` | `jsonb` | not null. `[{"topic", "links": [{"title", "url"}]}]` (1–2 topics) |
+| `study_next` | `jsonb` | not null. `[{"topic", "why", "links": [{"title", "url"}]}]` (1–2 topics). Links are resolved from curated content ([§3.7](architecture/03-review-flow.md#37-the-summary)) |
+| `verdict` | `text` | null for `auto_grading`. The reviewer's overall judgement, in Markdown |
 | `created_at` | `timestamptz` | not null, set by the database. Also the attempt's completion time |
 
 #### `review_session` (module `review`)
@@ -190,7 +192,7 @@ One turn of the discussion. **Append-only:** no `version` or `updated_at`.
 | `content` | `text` | not null. Markdown |
 | `executor` | `text` | null for user turns. Check in (`claude_code`, `claude_api`, `fake`). Recorded per turn, because a review may continue on another device with a different executor |
 | `model` | `text` | null |
-| `meta` | `jsonb` | null. Duration, token counts, CLI version, stop reason |
+| `meta` | `jsonb` | null. Turn kind, prompt template version, duration, token counts, CLI version, stop reason |
 | `created_at` | `timestamptz` | not null, set by the database |
 
 - **Posting a turn:**

@@ -151,8 +151,9 @@ sealed interface ApiError {
 - **Reviewer turn:** one at a time (Send disabled, guarded by a flag). In the MVP the desktop always uses Claude Code; tests use fakes. A user choice of executor comes with the Claude API executor.
   1. `GET …/turn-request` → `{expectedSeq, kind, bundle}`.
   2. Run `TurnExecutor.run(bundle)` with a new turn UUID (`kotlin.uuid`; UUIDv7 **verify**, §1.6), forwarding text deltas.
-  3. Write a `PendingTurn` to `PendingTurnStore` (ADR 0019), then post it: `kind: question` → `POST …/messages`; `kind: summary` → `POST …/summary`.
-  4. `2xx` (or the stored message on a re-post) → delete the pending turn. Network error → keep it; re-post on session open and at app start. `409 transcript-moved` (with `nextSeq`) → discard it and reload the transcript. `422 summary-invalid` → run the summary turn again (retry limit: M1.3).
+  3. Write a `PendingTurn` to `PendingTurnStore` (ADR 0019), then post it: `opening` / `follow_up` → `POST …/messages`; `summary` / `summary_repair` → `POST …/summary`. Summary turns don't stream: the bubble shows "Writing the summary…" ([§3.4](03-review-flow.md#34-the-prompt-bundle)).
+  - **"Get the verdict" button:** enabled after the user's first reply; it requests `turn-request?kind=summary`.
+  4. `2xx` (or the stored message on a re-post) → delete the pending turn. Network error → keep it; re-post on session open and at app start. `409 transcript-moved` (with `nextSeq`) → discard it and reload the transcript. `422 summary-invalid` → run a `summary_repair` turn; after 2 failed repairs, end the session as `failed` with the reason.
 - **Server-run turns** (Fake now, Claude API later) stream over SSE (§5.4).
 - **User turns** are posted the same way (device UUID + `expectedSeq`).
 - **Abandon review:** `POST /review-sessions/{id}/abandon` with `version`; the attempt goes back to `review_pending`. Abandoning the attempt is refused while `in_review`, so the client abandons the session first, then the attempt.
