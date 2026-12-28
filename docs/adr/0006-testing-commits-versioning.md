@@ -1,6 +1,6 @@
 # 0006: Local checks, commit convention, versioning and releases
 
-- **Status**: Accepted (revised after the [2026-12-20 plan review](../reviews/2026-12-20-plan-review.md))
+- **Status**: Accepted (revised after the [2026-12-20 plan review](../reviews/2026-12-20-plan-review.md); the `pre-push` hook amended on 2026-12-28, [ADR 0022](0022-spike-build-runtime-rules.md))
 - **Date**: 2026-12-20
 
 ## Context
@@ -22,9 +22,8 @@ Everything should avoid extra runtimes (no Node.js or Python just for tooling) a
 - **`pre-push` hook:**
   - First checks that Docker is running (`docker info`). If not, it fails with a clear message.
   - Finds the commits being pushed. For a new branch, it compares against the merge-base with `origin/main`.
-  - Maps the changed files to the affected Gradle modules, plus the modules that depend on them.
-  - Runs `spotlessCheck` and **all** unit and integration tests of those modules, not only changed test files. A change to production code, fixtures or content can break a test file that itself didn't change.
-  - A change to shared build files (`build-logic/`, `gradle/`, `libs.versions.toml`, shared modules) runs everything.
+  - Runs `./gradlew spotlessCheck check`. **Amended (2026-12-28):** Gradle's up-to-date checks skip modules whose inputs didn't change, and rerun the tests of every module that depends on a changed one, so no script maps files to modules. Content and API files are declared as inputs of the backend tests.
+  - A push that changes only Markdown or `docs/**` skips Gradle.
 - The Gradle build cache is enabled.
 
 ### 2. Commit convention

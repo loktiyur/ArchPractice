@@ -48,5 +48,5 @@ The data model is in [docs/architecture.md, section 1](../architecture.md#1-data
 - **Each table is its own aggregate.** Spring Data JDBC deletes and re-inserts child rows when the root is saved, so append-only rows (`attempt_summary`, `review_message`) must never be child collections.
 - **`version` is a primitive `long`** (0 = new). The server compares the client's version explicitly before saving.
 - **`created_at`/`updated_at`** are read-only in the code and set by the database. Rows are read again after writing.
-- **`jsonb` needs small custom converters** (verify the exact setup when implementing M4.1/M5.1).
+- **`jsonb` needs small custom converters** (verify the exact setup when implementing M5.1).
 - **Searching inside answers** would later need GIN indexes or a projection. It isn't needed now.

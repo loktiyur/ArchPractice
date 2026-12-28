@@ -61,7 +61,7 @@ sealed interface Screen {
 > **Kotlin note:** a `sealed interface` is like Java 17's: the compiler knows every subtype, so `when (screen)` must cover all. A `data class` is like a record, plus `copy(...)`. A `data object` is a singleton.
 
 - **`Navigator`** holds `StateFlow<List<BackStackEntry>>` with `push`, `pop`, `replaceTop`, `resetTo(TaskList)`. ViewModels get it in their constructor and call it directly.
-- **Each entry** has its `Screen` and its own `ViewModelStore`. `App` provides the top entry as `LocalViewModelStoreOwner` and creates the ViewModel with `viewModel { connected.exerciseViewModel(id) }`. **Every operation that removes entries** (`pop`, `replaceTop`, `resetTo`) calls `clear()` on their stores, which cancels their `viewModelScope`. Own store per entry: **verify** in M4.6.
+- **Each entry** has its `Screen` and its own `ViewModelStore`. `App` provides the top entry as `LocalViewModelStoreOwner` and creates the ViewModel with `viewModel { connected.exerciseViewModel(id) }`. **Every operation that removes entries** (`pop`, `replaceTop`, `resetTo`) calls `clear()` on their stores, which cancels their `viewModelScope`. Own store per entry: **verify** in M4.10.
 - **Final flush on removal:** `viewModelScope` is already cancelled in `onCleared()`, so `ExerciseViewModel` launches its last save in `appScope` (passed in its constructor).
 - **Back:** top-bar button and `Esc`. The stack isn't persisted; a restart opens `TaskList`.
 - **Startup and failure** are outside the stack: `App` shows `when (backendHost.state)`, so no ViewModel deals with "backend down".
@@ -267,4 +267,4 @@ class ConnectedContainer(conn: BackendConnection, app: AppContainer) {  // one p
 3. **`409` dialog:** Reload only for the MVP; revisit in M9.
 4. **Claude Code tools for Type B:** none; the bundle carries the relevant files (M1.3).
 
-**Follow-ups:** M2.4 runtime checks (JDK 25, modules, `bin/java`); M2.5 SSE on `POST`; M4.6 own `ViewModelStore` per entry; M7.4 `claude` locations, settings isolation, error samples; spike: Cmd+Q path.
+**Follow-ups:** M2.4 runtime checks (JDK 25, modules, `bin/java`); M2.5 SSE on `POST`; M4.10 own `ViewModelStore` per entry; M7.4 `claude` locations, settings isolation, error samples; spike: Cmd+Q path.
