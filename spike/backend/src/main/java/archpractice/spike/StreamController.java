@@ -30,8 +30,13 @@ class StreamController {
    * @param count events to send
    * @param delayMs pause between events
    * @param idleGapSeconds a silent gap (pings only) after half of the events
+   * @param timeoutSeconds the emitter timeout (default {@link #EMITTER_TIMEOUT}), to try the timeout path
    */
-  record StreamRequest(Integer count, Integer delayMs, Integer idleGapSeconds) {
+  record StreamRequest(Integer count, Integer delayMs, Integer idleGapSeconds, Integer timeoutSeconds) {
+    Duration timeoutOr() {
+      return timeoutSeconds == null ? EMITTER_TIMEOUT : Duration.ofSeconds(Math.clamp(timeoutSeconds, 1, 3600));
+    }
+
     int countOr() {
       return count == null ? 50 : Math.clamp(count, 1, 10_000);
     }
@@ -60,12 +65,13 @@ class StreamController {
   SseEmitter stream(@RequestBody StreamRequest req) {
     int id = IDS.incrementAndGet();
     log.info("stream#{} request on {} (virtual={})", id, Thread.currentThread(), Thread.currentThread().isVirtual());
-    SseEmitter emitter = new SseEmitter(EMITTER_TIMEOUT.toMillis());
+    Duration timeout = req.timeoutOr();
+    SseEmitter emitter = new SseEmitter(timeout.toMillis());
     AtomicBoolean done = new AtomicBoolean();
     long start = System.nanoTime();
 
     emitter.onTimeout(() -> {
-      log.warn("stream#{} emitter timeout after {}", id, EMITTER_TIMEOUT);
+      log.warn("stream#{} emitter timeout after {}", id, timeout);
       done.set(true);
       emitter.complete();
     });
