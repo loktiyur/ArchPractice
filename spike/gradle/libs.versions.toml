@@ -1,0 +1,22 @@
+# Versions from ADR 0020. Spike only.
+[versions]
+java = "25"
+spring-boot = "4.2.1"
+kotlin = "2.4.20"
+compose = "1.13.0"
+ktor = "3.6.3"
+coroutines = "1.11.0"
+# --- M2.1 (desktop) adds its versions below this line ---
+
+# --- M2.2 (backend) adds its versions below this line ---
+
+[libraries]
+# --- M2.1 (desktop) adds its libraries below this line ---
+
+# --- M2.2 (backend) adds its libraries below this line ---
+
+[plugins]
+spring-boot = { id = "org.springframework.boot", version.ref = "spring-boot" }
+kotlin-jvm = { id = "org.jetbrains.kotlin.jvm", version.ref = "kotlin" }
+compose = { id = "org.jetbrains.compose", version.ref = "compose" }
+compose-compiler = { id = "org.jetbrains.kotlin.plugin.compose", version.ref = "kotlin" }
