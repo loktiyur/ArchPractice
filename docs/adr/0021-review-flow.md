@@ -1,6 +1,6 @@
 # 0021: AI review flow: turn protocol, prompt bundle, summary scoring, template versions
 
-- **Status**: Proposed (pending owner decision)
+- **Status**: Proposed. The owner decided most points on 2026-12-28; decisions 2, 13, 16 and 17 are still open
 - **Date**: 2026-12-27
 
 ## Context
@@ -14,11 +14,12 @@ The forces:
 - **A summary that can be trusted to be well-formed,** even when the candidate tries to inject instructions.
 
 ## Decision (recommended)
-The numbers refer to the decisions in [§3.13](../architecture/03-review-flow.md#313-decisions-pending).
+The numbers refer to the decisions in [§3.13](../architecture/03-review-flow.md#313-decisions).
 1. **The turn order:**
    - Question turns alternate strictly, reviewer first, with the kinds `opening`, `follow_up` and `summary`.
    - The backend picks the kind and counts the turns.
-   - The user ends the discussion with "Get the verdict". The limit is 6 reviewer turns at Level 3 and 3 at Level 2 (1, 8).
+   - The user ends the discussion with "Get the verdict". The limit is 6 reviewer turns at Level 3 and 3 at Level 2; user messages are at most 2,000 characters (1, 8).
+   - **English only** in the first versions: non-English input gets a notice and isn't sent; the client and the backend both check (9, 17).
 2. **The prompt bundle has three parts:**
    - `system` and `context`, both stable during a session;
    - `turn`: the transcript in role tags, then the instruction with the turn budget;
@@ -28,7 +29,8 @@ The numbers refer to the decisions in [§3.13](../architecture/03-review-flow.md
    - ask about risks, not solutions, and never name techniques from the reference solutions;
    - accept alternatives only on arguments that address the risk;
    - answer task questions only from the task text;
-   - discussion fixes reached after a hint raise a score by at most one level (2);
+   - the scores judge the written solution, and the discussion never lowers them (2);
+   - a "Perfectly made" badge for a solution that was correct without help, derived from the stored scores (16);
    - the scale is absolute (3).
 4. **The summary is JSON, evidence first:**
    - Level 3: the criteria met and missed, the evidence, a comment, then an integer score of 0–4 per area (4).

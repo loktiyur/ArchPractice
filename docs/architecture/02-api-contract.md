@@ -136,10 +136,10 @@ All paths are under `/api/v1`. The module column is the backend module that owns
 ```json
 { "items": [ { "id": "…", "taskId": "clinic-booking", "taskTitle": "…", "level": 2,
                "status": "review_pending", "currentStep": "review",
-               "overallScore": null, "createdAt": "…", "updatedAt": "…" } ] }
+               "overallScore": null, "perfectlyMade": false, "createdAt": "…", "updatedAt": "…" } ] }
 ```
 - `taskTitle` comes from the current content, so the list needs no second request.
-- `overallScore` comes from the summary, if there is one.
+- `overallScore` and `perfectlyMade` come from the summary, if there is one. The task list shows the "Perfectly made" badge on a task if any of its attempts has it ([§3.7](03-review-flow.md#37-the-summary)).
 
 **`POST /attempts`**: `{ "id": "<uuid from device>", "taskId": "clinic-booking", "level": 2 }`
 - Returns `201` with the full attempt: `version: 1`, `status: in_progress`, `currentStep: briefing`, an empty `work`.
@@ -154,7 +154,7 @@ All paths are under `/api/v1`. The module column is the backend module that owns
   "version": 7, "createdAt": "…", "updatedAt": "…" }
 ```
 - **`twistContent`**: the twist's visible text and questions, once `currentStep` is `twist` or later. Otherwise `null`.
-- **`summary`**: the result, once the attempt is `completed`, with the fields of [§1.3](../architecture.md#attempt_summary-module-exercise). Otherwise `null`.
+- **`summary`**: the result, once the attempt is `completed`, with the fields of [§1.3](../architecture.md#attempt_summary-module-exercise). Otherwise `null`. It also carries `perfectlyMade`, derived from the stored scores.
 - **`contentChanged`**: `true` if the task's content hash changed since the attempt started, e.g. after an app update or a rubric edit. The client shows a short notice; published IDs are stable ([§4](04-content-format.md)).
 
 **`PUT /attempts/{id}/work`**: `{ "version": 7, "work": { … } }` → `200 { "version": 8, "updatedAt": "…" }`.
@@ -175,7 +175,7 @@ All paths are under `/api/v1`. The module column is the backend module that owns
 **`POST /attempts/{id}/submit`**: `{ "version": 9 }` → the full attempt.
 - If the task has a twist, `currentStep` must be `twist`. Otherwise → `409` `invalid-state`.
 - **Level 1:** every question must be answered, otherwise `400` `validation-failed` with a pointer to each unanswered one. It is graded at once: status `completed`, `currentStep: summary`, and the response includes `summary`.
-- **Levels 2–3:** status `review_pending`, `currentStep: review`.
+- **Levels 2–3:** status `review_pending`, `currentStep: review`. Free-text answers that aren't in English → `400` `validation-failed`, with a pointer to each ([§3.6](03-review-flow.md#36-the-reviewers-instructions-system)).
 - Submitting again → `409` `invalid-state`.
 
 **`POST /attempts/{id}/abandon`**: `{ "version": 9 }` → the full attempt, status `abandoned`.
@@ -210,7 +210,7 @@ All paths are under `/api/v1`. The module column is the backend module that owns
 - User messages have `role: user` and `executor: null`.
 - **Response:** `201` with the stored message (or `200` if it's a resend).
 - **Conflicts:** a stale `expectedSeq` → `409` `transcript-moved`; a reused `id` with different content → `409` `id-conflict`.
-- Posting a message doesn't change the session's `version`; `expectedSeq` protects the transcript. A reviewer message after the turn limit → `409 invalid-state`; a user message over 4,000 characters → `400 validation-failed`. For `role: reviewer`, `executor` is set by the server from the endpoint (`claude_code`), not trusted from the body.
+- Posting a message doesn't change the session's `version`; `expectedSeq` protects the transcript. A reviewer message after the turn limit → `409 invalid-state`; a user message over 2,000 characters, or not in English ([§3.6](03-review-flow.md#36-the-reviewers-instructions-system)) → `400 validation-failed`. For `role: reviewer`, `executor` is set by the server from the endpoint (`claude_code`), not trusted from the body.
 
 **`POST /review-sessions/{id}/turns`**: for **backend executors** (Claude API, fake).
 - Request: `{ "turnId": "<uuid>", "expectedSeq": 4, "kind": null }`. `kind` is null, or `summary` to ask for the verdict.
