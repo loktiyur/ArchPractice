@@ -46,7 +46,7 @@ A request can be sent again after a timeout without creating duplicates.
 | Post a review message | The message UUID, plus `expectedSeq` ([§1.3](../architecture.md#review_message-module-review)) |
 | Run a backend turn | The client's `turnId`. Sent again after it finished → the stored message, without running the executor again. Sent again while it is still running → `409` `invalid-state` |
 | Save work, change step, submit, abandon | The `version` check: a repeat of an already applied change gets `409`. The client then re-reads the attempt, compares it with what it sent, and sees that the change was applied |
-| Finish a review | `attempt_summary.attempt_id` is unique: a repeat returns the stored summary. A rejected summary (`422`) stores nothing, so the retry can reuse its `turnId` with new content |
+| Finish a review | `attempt_summary.attempt_id` is unique: a repeat returns the stored summary. A rejected summary (`422`) stores nothing; the re-run is a new run with a new `turnId` |
 | Delete an attempt | `DELETE` of a missing attempt → `204` too |
 
 ## 2.5 Errors: RFC 9457 problem details
@@ -136,10 +136,10 @@ All paths are under `/api/v1`. The module column is the backend module that owns
 ```json
 { "items": [ { "id": "…", "taskId": "clinic-booking", "taskTitle": "…", "level": 2,
                "status": "review_pending", "currentStep": "review",
-               "overallScore": null, "createdAt": "…", "updatedAt": "…" } ] }
+               "overallScore": null, "perfectlyMade": false, "createdAt": "…", "updatedAt": "…" } ] }
 ```
 - `taskTitle` comes from the current content, so the list needs no second request.
-- `overallScore` comes from the summary, if there is one.
+- `overallScore` and `perfectlyMade` come from the summary, if there is one. The task list shows the "Perfectly made" badge on a task if any of its attempts has it ([§3.7](03-review-flow.md#37-the-summary)).
 
 **`POST /attempts`**: `{ "id": "<uuid from device>", "taskId": "clinic-booking", "level": 2 }`
 - Returns `201` with the full attempt: `version: 1`, `status: in_progress`, `currentStep: briefing`, an empty `work`.
@@ -154,7 +154,7 @@ All paths are under `/api/v1`. The module column is the backend module that owns
   "version": 7, "createdAt": "…", "updatedAt": "…" }
 ```
 - **`twistContent`**: the twist's visible text and questions, once `currentStep` is `twist` or later. Otherwise `null`.
-- **`summary`**: the result, once the attempt is `completed`, with the fields of [§1.3](../architecture.md#attempt_summary-module-exercise). Otherwise `null`.
+- **`summary`**: the result, once the attempt is `completed`, with the fields of [§1.3](../architecture.md#attempt_summary-module-exercise). Otherwise `null`. It also carries `perfectlyMade`, derived from the stored scores.
 - **`contentChanged`**: `true` if the task's content hash changed since the attempt started, e.g. after an app update or a rubric edit. The client shows a short notice; published IDs are stable ([§4](04-content-format.md)).
 
 **`PUT /attempts/{id}/work`**: `{ "version": 7, "work": { … } }` → `200 { "version": 8, "updatedAt": "…" }`.
@@ -175,7 +175,7 @@ All paths are under `/api/v1`. The module column is the backend module that owns
 **`POST /attempts/{id}/submit`**: `{ "version": 9 }` → the full attempt.
 - If the task has a twist, `currentStep` must be `twist`. Otherwise → `409` `invalid-state`.
 - **Level 1:** every question must be answered, otherwise `400` `validation-failed` with a pointer to each unanswered one. It is graded at once: status `completed`, `currentStep: summary`, and the response includes `summary`.
-- **Levels 2–3:** status `review_pending`, `currentStep: review`.
+- **Levels 2–3:** status `review_pending`, `currentStep: review`. Free-text answers that aren't in English → `400` `validation-failed`, with a pointer to each ([§3.6](03-review-flow.md#36-the-reviewers-instructions-system)).
 - Submitting again → `409` `invalid-state`.
 
 **`POST /attempts/{id}/abandon`**: `{ "version": 9 }` → the full attempt, status `abandoned`.
@@ -185,7 +185,7 @@ All paths are under `/api/v1`. The module column is the backend module that owns
 **`DELETE /attempts/{id}`** → `204`. It's a hard delete, with no `version` needed; the client asks the user to confirm first.
 
 ### Review (`review`)
-**The review flow is designed in M1.3:** the turn sequence, the prompt bundle format, which codebase files the bundle includes, the SSE event names, the summary JSON schema, and **how the user ends the discussion and asks for the verdict**. This section fixes only the endpoints and their safety rules.
+**The review flow itself is in [§3](03-review-flow.md):** the turn sequence and kinds, the prompt bundle, the file selection, how the user asks for the verdict, the SSE events and the summary schema. This section fixes the endpoints and their safety rules.
 
 **`POST /attempts/{attemptId}/review-sessions`**: `{ "id": "<uuid from device>" }` → `201` with the session.
 - The attempt must be `review_pending`, and becomes `in_review`.
@@ -197,9 +197,10 @@ All paths are under `/api/v1`. The module column is the backend module that owns
 **`GET /review-sessions/{id}`**: the session (`status`, `failureReason`, `version`, `nextSeq`) with all its messages in `seq` order. A second device uses this to catch up.
 
 **`GET /review-sessions/{id}/turn-request`**: for the **Claude Code executor** on desktop.
-- Returns `{ "expectedSeq": 4, "kind": "question" | "summary", "bundle": { … } }`. The bundle format is M1.3.
+- Returns `{ "expectedSeq": 4, "kind": "opening" | "follow_up" | "summary", "bundle": { … } }`, with `Cache-Control: no-store`. The bundle is described in [§3.4](03-review-flow.md#34-the-prompt-bundle).
+- **`?kind=summary`** asks for the verdict. That is allowed once the user has replied at least once. Without the parameter, the backend picks the kind from the session state ([§3.3](03-review-flow.md#33-the-turn-sequence)); a question turn while the reviewer is waiting for the user → `409 invalid-state`.
 - It contains hidden content. That is the one place it leaves the backend before the summary.
-- `kind: summary` means the reviewer should now write the final summary.
+- `summary` means the reviewer should now write the final summary; the bundle then has an `outputSchema`. After the last question turn, the backend returns `summary` by itself ([§3.3](03-review-flow.md#33-the-turn-sequence)).
 
 **`POST /review-sessions/{id}/messages`**: one message.
 ```json
@@ -209,20 +210,22 @@ All paths are under `/api/v1`. The module column is the backend module that owns
 - User messages have `role: user` and `executor: null`.
 - **Response:** `201` with the stored message (or `200` if it's a resend).
 - **Conflicts:** a stale `expectedSeq` → `409` `transcript-moved`; a reused `id` with different content → `409` `id-conflict`.
+- Posting a message doesn't change the session's `version`; `expectedSeq` protects the transcript. A reviewer message after the turn limit → `409 invalid-state`; a user message over 2,000 characters, or not in English ([§3.6](03-review-flow.md#36-the-reviewers-instructions-system)) → `400 validation-failed`. For `role: reviewer`, `executor` is set by the server from the endpoint (`claude_code`), not trusted from the body.
 
 **`POST /review-sessions/{id}/turns`**: for **backend executors** (Claude API, fake).
-- Request: `{ "turnId": "<uuid>", "expectedSeq": 4 }`.
+- Request: `{ "turnId": "<uuid>", "expectedSeq": 4, "kind": null }`. `kind` is null, or `summary` to ask for the verdict.
 - **Errors before the stream starts** are normal `problem+json` responses.
-- **On success,** the response is `text/event-stream`: the reviewer's text as it is produced, then the stored message. An error during the stream is an `error` event that carries the same problem JSON. The event names are M1.3.
-- Resends are covered in 2.4.
+- **On success,** the response is `text/event-stream`: the reviewer's text as it is produced, then the stored message or summary. An error during the stream is an `error` event that carries the same problem JSON. The events are in [§3.8](03-review-flow.md#38-server-run-turns-the-sse-events).
+- **Resending a `turnId`:** while it's still running → `409 invalid-state`. Once it has finished → a short stream with only the `message` or `summary` event. A client disconnect doesn't cancel the turn: it finishes and is stored ([§3.8](03-review-flow.md#38-server-run-turns-the-sse-events)).
 
-**`POST /review-sessions/{id}/summary`**: `{ "turnId": "<uuid>", "expectedSeq": 9, "content": "<the reviewer's raw summary output>", "executor": "claude_code", "model": "…" }`
-- The backend validates and parses the summary, stores it as the final reviewer message, and in one transaction:
-  1. inserts the `attempt_summary`;
-  2. marks the session `completed`;
+**`POST /review-sessions/{id}/summary`**: `{ "turnId": "<uuid>", "expectedSeq": 9, "content": "<the summary JSON>", "templateVersion": "3f9a1c2b4d5e", "model": "…", "meta": { … } }`
+- `templateVersion` echoes the bundle's. `executor` is set by the server (`claude_code` for this endpoint), not taken from the body.
+- The backend validates the summary ([§3.7](03-review-flow.md#37-the-summary)), stores it as the final reviewer message (the canonical JSON; the transcript shows its `verdict`), and in one transaction, locking the session and then the attempt:
+  1. marks the session `completed`;
+  2. inserts the `attempt_summary`, computed by `exercise`;
   3. marks the attempt `completed`.
 - Returns `201` with the summary.
-- Output that doesn't match the schema → `422` `summary-invalid`, and nothing is stored. The client retries the summary turn (the retry policy is M1.3).
+- Output that doesn't pass validation → `422` `summary-invalid` with `errors: [{ "pointer", "message" }]`, and nothing is stored. The client runs the summary again with a new `turnId`: at most 2 re-runs, then it ends the session as `failed`, with the reason ([§3.3](03-review-flow.md#33-the-turn-sequence)).
 - With a backend executor, the summary is the last turn of `POST …/turns` instead.
 
 **`POST /review-sessions/{id}/abandon`**: `{ "version": 3, "failureReason": null }`.

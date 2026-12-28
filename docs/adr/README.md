@@ -31,3 +31,4 @@ When a decision changes, add a new ADR that supersedes the old one, and mark the
 - [0018: Content format: YAML validated by JSON Schema, one file per task, hashed snapshots](0018-content-format.md)
 - [0019: Client-local state as small JSON files, no local database](0019-client-local-state.md)
 - [0020: Pinned versions and the version policy](0020-versions.md)
+- [0021: AI review flow: turn protocol, prompt bundle, summary scoring, template versions](0021-review-flow.md)

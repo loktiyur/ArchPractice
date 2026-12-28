@@ -113,6 +113,12 @@ Decided (all ADRs are in [docs/adr/](docs/adr/)):
   - **API** ([ADR 0017](docs/adr/0017-api-contract-approach.md)): REST under `/api/v1`, `version` in the body for optimistic locking, RFC 9457 errors. The backend generates the OpenAPI spec (springdoc), committed as `api/openapi.json`. Kotlin DTOs are hand-written and checked by golden JSON tests.
   - **Content** ([ADR 0018](docs/adr/0018-content-format.md)): one YAML file per task, validated by JSON Schema 2020-12 at startup and in CI; a shared rubric-area catalog; published IDs are stable (`retired`, never deleted); a SHA-256 content hash that includes the codebase snapshot.
   - **Client-local state** ([ADR 0019](docs/adr/0019-client-local-state.md)): small JSON files (settings, unsent review turns), no local database.
+  - **AI review flow** ([ADR 0021](docs/adr/0021-review-flow.md), [section 3](docs/architecture/03-review-flow.md)):
+    - **Turns:** the reviewer asks first; the user ends with "Get the verdict", or at the limit of 6 reviewer turns (Level 3) or 3 (Level 2); user messages are at most 2,000 characters.
+    - **Prompts:** the backend builds one bundle (`system` / `context` / `turn` / `outputSchema`) from templates in `backend/src/main/resources/prompts/review/`; the template version is a hash.
+    - **Summary:** evidence-first JSON, 0–4 per rubric area (Level 2: 0–2 per justification, 50/50 with the option grading); the backend computes all totals.
+    - **Scores:** they judge only the written solution, and the discussion never changes them. A "Perfectly made" badge marks a solution correct without help.
+    - **Language:** English only for now; non-English input gets a notice and isn't sent.
   - **Versions** ([ADR 0020](docs/adr/0020-versions.md)): JDK 25, Spring Boot 4.2.1, Kotlin 2.4.20, Compose Multiplatform 1.13.0, Gradle 9.9.4, PostgreSQL 18; all in `gradle/libs.versions.toml`. Profiles `local` / `test` / `hosted`; config through `ARCHPRACTICE_*` environment variables.
 - **Testing** ([ADR 0010](docs/adr/0010-testing-strategy.md)):
   - unit tests;
@@ -129,7 +135,6 @@ Known preferences:
 
 Open questions. For each one, propose options, trade-offs and a recommendation:
 - **Architecture step** (the list is in section 3 of the [plan review](docs/reviews/2026-12-20-plan-review.md)):
-  - the AI review flow and streaming (M1.3);
   - updates and Mac architectures.
 - **Public answers:** rubrics and reference solutions are readable in the public repository. Accepted for now; revisit before a wider audience.
 - **Before the Android phase:** mobile layouts for the code viewer and the decomposition editor.

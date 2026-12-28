@@ -6,7 +6,7 @@ This is the architecture of ArchPractice, built up during milestone M1 ([roadmap
 |---|---|---|
 | [1. Data model](#1-data-model) | M1.1 | agreed (owner decisions in 1.11) |
 | [2. API contract](architecture/02-api-contract.md) | M1.2 | agreed |
-| 3. AI review flow | M1.3 | planned |
+| [3. AI review flow](architecture/03-review-flow.md) | M1.3 | agreed (owner decisions in 3.13) |
 | [4. Content format](architecture/04-content-format.md) | M1.4 | agreed |
 | [5. Client architecture](architecture/05-client.md) | M1.5 | agreed |
 | [6. Versions and configuration](architecture/06-versions-config.md) | M1.6 | agreed |
@@ -70,6 +70,7 @@ erDiagram
         jsonb strengths
         jsonb weaknesses
         jsonb study_next
+        text verdict
         timestamptz created_at
     }
     REVIEW_SESSION {
@@ -155,10 +156,11 @@ The result shown on the summary screen. **At most one per attempt** (`attempt_id
 | `task_content_hash` | `text` | not null. The content version the grading or review used |
 | `prompt_template_version` | `text` | null for `auto_grading` |
 | `overall_score` | `numeric(5,2)` | null. 0–100 |
-| `scores` | `jsonb` | not null. `[{"areaId", "areaTitle", "score", "maxScore", "weight", "comment"}]`. The area title is stored so old results still display after content changes |
-| `question_results` | `jsonb` | null; Level 1 and 2 only. `[{"questionId", "questionText", "points", "maxPoints", "options": [{"id", "text", "correct", "selected", "explanation"}]}]`. Options are stored with their explanations, so old results still display after content changes |
+| `scores` | `jsonb` | not null. `[{"areaId", "areaTitle", "score", "maxScore", "weight", "comment", "criteriaMet", "criteriaMissed"}]`. The area title is stored so old results still display after content changes; the criteria lists show the user exactly what was missing ([§3.7](architecture/03-review-flow.md#37-the-summary)) |
+| `question_results` | `jsonb` | null; Level 1 and 2 only. `[{"questionId", "questionText", "points", "maxPoints", "justificationScore", "comment", "options": [{"id", "text", "correct", "selected", "explanation"}]}]`. `justificationScore` (0–2) and `comment` come from the Level 2 review. Options are stored with their explanations, so old results still display after content changes |
 | `strengths`, `weaknesses` | `jsonb` | not null. Arrays of strings |
-| `study_next` | `jsonb` | not null. `[{"topic", "links": [{"title", "url"}]}]` (1–2 topics) |
+| `study_next` | `jsonb` | not null. `[{"topic", "why", "links": [{"title", "url"}]}]` (1–2 topics). Links are resolved from curated content ([§3.7](architecture/03-review-flow.md#37-the-summary)) |
+| `verdict` | `text` | null for `auto_grading`. The reviewer's overall judgement, in Markdown |
 | `created_at` | `timestamptz` | not null, set by the database. Also the attempt's completion time |
 
 #### `review_session` (module `review`)
@@ -190,7 +192,7 @@ One turn of the discussion. **Append-only:** no `version` or `updated_at`.
 | `content` | `text` | not null. Markdown |
 | `executor` | `text` | null for user turns. Check in (`claude_code`, `claude_api`, `fake`). Recorded per turn, because a review may continue on another device with a different executor |
 | `model` | `text` | null |
-| `meta` | `jsonb` | null. Duration, token counts, CLI version, stop reason |
+| `meta` | `jsonb` | null. Turn kind, prompt template version, duration, token counts, CLI version, stop reason |
 | `created_at` | `timestamptz` | not null, set by the database |
 
 - **Posting a turn:**
@@ -267,7 +269,7 @@ All of a user's answers for one attempt are **one `jsonb` document** ([ADR 0016]
 - **`completed` is final.** A completed attempt isn't reviewed again in the MVP (owner decision). To try again, the user starts a new attempt.
 - **Status is owned by `exercise`.** The `review` module changes it only through the `exercise` module's public API, never by SQL.
 - **Every status change made by the server increments `attempt.version`,** and the API returns the new version. The client then doesn't get a false `409` on its next autosave.
-- **Finishing a review is one transaction:**
+- **Finishing a review is one transaction,** locking the session and then the attempt:
   1. The session becomes `completed`.
   2. The summary is inserted.
   3. The attempt becomes `completed`.

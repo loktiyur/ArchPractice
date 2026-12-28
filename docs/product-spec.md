@@ -36,7 +36,7 @@ The sample projects are small but realistic codebases (a few dozen files). They 
 4. **Solution**: the user designs the solution or implementation approach for each subtask. The answer format depends on the difficulty level.
 5. **Twist** (optional, on some tasks): a requirement changes (e.g. traffic grows 50×, a new GDPR requirement, a service outage, a smaller team, "the feature must ship in 1 week"), and the user adapts the plan.
 6. **AI review discussion**: the user discusses the solution with the AI reviewer.
-7. **Summary**: strengths, weaknesses, a score per rubric area, and 1–2 targeted topics to study next, with links.
+7. **Summary**: strengths, weaknesses, a score per rubric area, and 1–2 targeted topics to study next, with links. The scores judge the written solution; the discussion never lowers them. A solution that was correct without the reviewer's help gets a **"Perfectly made"** badge, shown on the summary and on the task in the task list.
 
 ## Difficulty levels
 - **Level 1 (Guided)**: multiple-choice options for decomposition and design/implementation decisions. The wrong options must be plausible (things a real developer might choose), and each option explains why it does or doesn't fit this specific case. Graded automatically, without AI.
@@ -51,6 +51,7 @@ The sample projects are small but realistic codebases (a few dozen files). They 
 - **Constraints**: it respects the task's technical constraints. For example, if Python is required, it doesn't suggest a Java-based solution.
 - **Type B checks**: impact on existing functionality, backward compatibility, data migration safety, testing and rollout.
 - **Ending**: a structured summary with rubric scores, strengths, weaknesses and what to study next.
+- **Language**: the first versions are English-only. Answers and messages that aren't in English get a notice and are not sent to the reviewer.
 - **Implementation**: the backend owns the review session (prompts, conversation, scoring), and pluggable turn executors answer each turn: the user's own local Claude Code run by the desktop app, the Claude API in the backend, and a fake for tests ([ADR 0001](adr/0001-ai-reviewer-engines.md)). Prompts are kept in versioned template files, not hard-coded strings.
 
 ## Progress and motivation (later phase, not in the MVP)
