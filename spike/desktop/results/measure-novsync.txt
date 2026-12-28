@@ -1,0 +1,56 @@
+# M2.1 code-viewer measurement (vsync OFF)
+os=Mac OS X 26.5.1 arch=aarch64
+java=Eclipse Adoptium 25.0.5.1+2-LTS
+skiko.vsync.enabled=false
+refreshRate=60 Hz
+file=orders-service/src/main/java/com/example/orders/legacy/LegacyOrderProcessor.java lines=2005 chars=82762 highlighter=Highlights 1.2.0
+highlight=668.7 ms build(AnnotatedStrings)=16.6 ms
+Columns: intervals = frame-to-frame (withFrameNanos); work = frame start -> end of code-view draw (CPU)
+A run is INVALID if the median frame interval is >= 20 ms (macOS throttles an inactive/occluded window to ~3 fps).
+highlighter Highlights 1.2.0: first run 356.8 ms, warm median 306.3 ms, min 299.1 ms, spans 9774
+highlighter Hand tokenizer: first run 6.1 ms, warm median 1.6 ms, min 1.6 ms, spans 2213
+
+## Variant A: LazyColumn of lines
+open (switch + 30 frames): max interval 37.6 ms, max work 35.4 ms
+S1 run 1, animateScrollBy top->bottom over 10 s (linear):
+  intervals: count=1679 mean=5.97 p50=3.66 p95=14.68 p99=17.36 max=43.59 over25.0ms=4
+  work:      count=1679 mean=0.47 p50=0.40 p95=1.07 p99=1.88 max=4.80 over25.0ms=0
+  valid:     yes
+S1 run 2, animateScrollBy top->bottom over 10 s (linear):
+  intervals: count=1701 mean=5.89 p50=3.30 p95=14.94 p99=17.03 max=34.28 over25.0ms=3
+  work:      count=1701 mean=0.32 p50=0.30 p95=0.63 p99=0.88 max=2.21 over25.0ms=0
+  valid:     yes
+S2 animateScrollToItem(last):
+  intervals: count=15 mean=7.65 p50=7.92 p95=15.39 p99=15.39 max=15.39 over25.0ms=0
+  work:      count=15 mean=1.29 p50=1.41 p95=3.12 p99=3.12 max=3.12 over25.0ms=0
+  valid:     yes
+
+## Variant B: one Text + gutter column
+open (switch + 30 frames): max interval 292.1 ms, max work 289.7 ms
+S1 run 1, animateScrollBy top->bottom over 10 s (linear):
+  intervals: count=3199 mean=3.13 p50=2.49 p95=5.80 p99=7.48 max=38.59 over25.0ms=1
+  work:      count=3199 mean=0.15 p50=0.15 p95=0.28 p99=0.37 max=0.67 over25.0ms=0
+  valid:     yes
+S1 run 2, animateScrollBy top->bottom over 10 s (linear):
+  intervals: count=3229 mean=3.10 p50=2.43 p95=5.86 p99=7.07 max=20.03 over25.0ms=0
+  work:      count=3229 mean=0.13 p50=0.13 p95=0.24 p99=0.33 max=0.78 over25.0ms=0
+  valid:     yes
+S2 animateScrollTo(maxValue):
+  intervals: count=157 mean=3.15 p50=2.50 p95=5.58 p99=6.59 max=8.96 over25.0ms=0
+  work:      count=157 mean=0.10 p50=0.08 p95=0.19 p99=0.27 max=0.35 over25.0ms=0
+  valid:     yes
+
+## Variant C: read-only BasicTextField + gutter
+open (switch + 30 frames): max interval 334.9 ms, max work 330.9 ms
+S1 run 1, animateScrollBy top->bottom over 10 s (linear):
+  intervals: count=3131 mean=3.20 p50=2.58 p95=6.05 p99=7.78 max=20.58 over25.0ms=0
+  work:      count=3131 mean=0.13 p50=0.12 p95=0.26 p99=0.37 max=1.22 over25.0ms=0
+  valid:     yes
+S1 run 2, animateScrollBy top->bottom over 10 s (linear):
+  intervals: count=3219 mean=3.11 p50=2.44 p95=5.87 p99=7.23 max=29.12 over25.0ms=1
+  work:      count=3219 mean=0.12 p50=0.11 p95=0.22 p99=0.30 max=0.50 over25.0ms=0
+  valid:     yes
+S2 animateScrollTo(maxValue):
+  intervals: count=148 mean=3.34 p50=2.77 p95=6.38 p99=7.19 max=9.15 over25.0ms=0
+  work:      count=148 mean=0.10 p50=0.10 p95=0.18 p99=0.22 max=0.26 over25.0ms=0
+  valid:     yes

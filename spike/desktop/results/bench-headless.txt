@@ -1,0 +1,13 @@
+# M2.1 headless benchmark (ImageComposeScene, 2200x1600 px at density 2, CPU raster)
+os=Mac OS X 26.5.1 arch=aarch64
+java=Eclipse Adoptium 25.0.5.1+2-LTS
+skiko.vsync.enabled=(default: true)
+refreshRate=60 Hz
+file=orders-service/src/main/java/com/example/orders/legacy/LegacyOrderProcessor.java lines=2005
+Each frame: scroll by a fixed step (600 steps top->bottom), then render(); times in ms.
+A: LazyColumn of lines run 1: open+2 frames 518.3 ms; scroll frames: count=600 mean=6.11 p50=5.34 p95=10.26 p99=17.89 max=51.61 over16.7ms=9; reached end=true
+A: LazyColumn of lines run 2: open+2 frames 55.6 ms; scroll frames: count=600 mean=3.81 p50=3.66 p95=5.40 p99=7.15 max=9.41 over16.7ms=0; reached end=true
+B: one Text + gutter column run 1: open+2 frames 528.3 ms; scroll frames: count=600 mean=3.98 p50=3.81 p95=5.98 p99=7.93 max=12.92 over16.7ms=0; reached end=true
+B: one Text + gutter column run 2: open+2 frames 697.9 ms; scroll frames: count=600 mean=4.53 p50=4.12 p95=7.25 p99=10.20 max=25.81 over16.7ms=1; reached end=true
+C: read-only BasicTextField + gutter run 1: open+2 frames 693.4 ms; scroll frames: count=600 mean=4.32 p50=4.08 p95=6.48 p99=8.62 max=15.51 over16.7ms=0; reached end=true
+C: read-only BasicTextField + gutter run 2: open+2 frames 594.4 ms; scroll frames: count=600 mean=3.80 p50=3.68 p95=5.21 p99=5.89 max=8.28 over16.7ms=0; reached end=true

@@ -7,11 +7,19 @@ compose = "1.13.0"
 ktor = "3.6.3"
 coroutines = "1.11.0"
 # --- M2.1 (desktop) adds its versions below this line ---
+compose-material3 = "1.13.0"   # Material 3 is versioned on its own; 1.13.0 matches Compose 1.13.0
+highlights = "1.2.0"           # SnipMeDev Highlights (Apache-2.0)
+markdown-renderer = "0.46.0"   # mikepenz (Apache-2.0); 0.47.0 needs kotlin-stdlib 2.5.0
 
 # --- M2.2 (backend) adds its versions below this line ---
 
 [libraries]
 # --- M2.1 (desktop) adds its libraries below this line ---
+compose-desktop = { module = "org.jetbrains.compose.desktop:desktop-jvm", version.ref = "compose" }
+compose-material3 = { module = "org.jetbrains.compose.material3:material3", version.ref = "compose-material3" }
+kotlinx-coroutines-swing = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-swing", version.ref = "coroutines" }
+highlights = { module = "dev.snipme:highlights", version.ref = "highlights" }
+markdown-renderer-m3 = { module = "com.mikepenz:multiplatform-markdown-renderer-m3", version.ref = "markdown-renderer" }
 
 # --- M2.2 (backend) adds its libraries below this line ---
 

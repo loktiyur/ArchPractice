@@ -1,0 +1,27 @@
+## Selection self-test (synthetic AWT events, system clipboard)
+PricingRules.java variant B Cmd+A, Cmd+C: FAIL: nothing was copied (clipboard still holds the sentinel)
+PricingRules.java variant B click line 1 + shift-click line 8 (on screen), Cmd+C: PASS: byte-identical (732 bytes, 7 newlines)
+PricingRules.java variant B: shift-click on the last line (anchor line 1 is off screen now)…
+PricingRules.java variant B click line 1 + scroll + shift-click last line, Cmd+C: PASS: byte-identical (732 bytes, 7 newlines)
+PricingRules.java variant C Cmd+A, Cmd+C: PASS: byte-identical (733 bytes, 8 newlines)
+PricingRules.java variant C click line 1 + shift-click line 8 (on screen), Cmd+C: PASS: byte-identical (732 bytes, 7 newlines)
+PricingRules.java variant C: shift-click on the last line (anchor line 1 is off screen now)…
+PricingRules.java variant C click line 1 + scroll + shift-click last line, Cmd+C: PASS: byte-identical (732 bytes, 7 newlines)
+PricingRules.java variant A Cmd+A, Cmd+C: FAIL: nothing was copied (clipboard still holds the sentinel)
+PricingRules.java variant A click line 1 + shift-click line 8 (on screen), Cmd+C: PASS: byte-identical (732 bytes, 7 newlines)
+LegacyOrderProcessor.java variant B Cmd+A, Cmd+C: FAIL: nothing was copied (clipboard still holds the sentinel)
+LegacyOrderProcessor.java variant B click line 1 + shift-click line 10 (on screen), Cmd+C: PASS: byte-identical (199 bytes, 9 newlines)
+LegacyOrderProcessor.java variant B: shift-click on the last line (anchor line 1 is off screen now)…
+LegacyOrderProcessor.java variant B click line 1 + scroll + shift-click last line, Cmd+C: PASS: byte-identical (82763 bytes, 2004 newlines)
+LegacyOrderProcessor.java variant C Cmd+A, Cmd+C: PASS: byte-identical (82764 bytes, 2005 newlines)
+LegacyOrderProcessor.java variant C click line 1 + shift-click line 10 (on screen), Cmd+C: PASS: byte-identical (199 bytes, 9 newlines)
+LegacyOrderProcessor.java variant C: shift-click on the last line (anchor line 1 is off screen now)…
+LegacyOrderProcessor.java variant C click line 1 + scroll + shift-click last line, Cmd+C: PASS: byte-identical (82763 bytes, 2004 newlines)
+LegacyOrderProcessor.java variant A Cmd+A, Cmd+C: FAIL: nothing was copied (clipboard still holds the sentinel)
+LegacyOrderProcessor.java variant A click line 1 + shift-click line 10 (on screen), Cmd+C: PASS: byte-identical (199 bytes, 9 newlines)
+LegacyOrderProcessor.java variant B: dragging past the bottom edge…
+LegacyOrderProcessor.java variant B drag from line 1 past the bottom edge for 4 s, Cmd+C: 47 of 2005 lines copied; FAIL: expected 82763 bytes / 2005 lines, got 1691 bytes / 47 lines; first difference at char 1691 (line 47); got starts with: package com.example.orders.legacy;\n\nimport java.math.BigDeci
+LegacyOrderProcessor.java variant C: dragging past the bottom edge…
+LegacyOrderProcessor.java variant C drag from line 1 past the bottom edge for 4 s, Cmd+C: 32 of 2005 lines copied; FAIL: expected 82763 bytes / 2005 lines, got 1135 bytes / 32 lines; first difference at char 1135 (line 32); got starts with: package com.example.orders.legacy;\n\nimport java.math.BigDeci
+LegacyOrderProcessor.java variant A: dragging past the bottom edge…
+LegacyOrderProcessor.java variant A drag from line 1 past the bottom edge for 4 s, Cmd+C: 0 of 2005 lines copied; FAIL: nothing was copied (clipboard still holds the sentinel)
