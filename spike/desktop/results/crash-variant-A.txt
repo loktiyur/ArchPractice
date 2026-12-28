@@ -1,0 +1,18 @@
+## Crash in variant A (Compose 1.13.0), last case of copytest-with-A-shift-click.txt
+Exception in thread "AWT-EventQueue-0" java.util.NoSuchElementException: Cannot find value for key 1
+	at androidx.collection.internal.RuntimeHelpersKt.throwNoSuchElementException(RuntimeHelpers.kt:34)
+	at androidx.collection.LongIntMap.get(LongIntMap.kt:318)
+	at androidx.compose.foundation.text.selection.SelectionManager$getSelectionLayout-Wko1d7g$$inlined$compareBy$1.compare(Comparisons.kt:329)
+	at androidx.compose.foundation.text.selection.MultiWidgetSelectionDelegateKt.getDirectionById(MultiWidgetSelectionDelegate.kt:433)
+	at androidx.compose.foundation.text.selection.MultiWidgetSelectionDelegateKt.appendSelectableInfo_JphhDf8$otherDirection(MultiWidgetSelectionDelegate.kt:291)
+	at androidx.compose.foundation.text.selection.MultiWidgetSelectionDelegateKt.appendSelectableInfo-JphhDf8(MultiWidgetSelectionDelegate.kt:322)
+	at androidx.compose.foundation.text.selection.MultiWidgetSelectionDelegate.appendSelectableInfoToBuilder(MultiWidgetSelectionDelegate.kt:129)
+	at androidx.compose.foundation.text.selection.SelectionManager.getSelectionLayout-Wko1d7g(SelectionManager.kt:1536)
+	at androidx.compose.foundation.text.selection.SelectionManager.updateSelection-jyLRC_s$org_jetbrains_compose_foundation_foundation(SelectionManager.kt:1434)
+	at androidx.compose.foundation.text.selection.SelectionManager._init_$lambda$3(SelectionManager.kt:414)
+	at androidx.compose.foundation.text.selection.SelectionRegistrarImpl.notifySelectionUpdate-njBpvok(SelectionRegistrarImpl.kt:253)
+	at androidx.compose.foundation.text.modifiers.SelectionModifierNodeKt$DefaultMouseSelectionObserver$1.onExtend-k-4lQ0M(SelectionModifierNode.kt:208)
+	at androidx.compose.foundation.text.selection.SelectionGesturesKt.mouseSelection(SelectionGestures.kt:267)
+	at androidx.compose.foundation.text.selection.SelectionGesturesKt$awaitSelectionGestures$2.invokeSuspend(SelectionGestures.kt:124)
+	at kotlin.coroutines.jvm.internal.BaseContinuationImpl.resumeWith(ContinuationImpl.kt:34)
+	at kotlinx.coroutines.DispatchedTaskKt.resume(DispatchedTask.kt:163)
