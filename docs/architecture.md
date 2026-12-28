@@ -6,7 +6,7 @@ This is the architecture of ArchPractice, built up during milestone M1 ([roadmap
 |---|---|---|
 | [1. Data model](#1-data-model) | M1.1 | agreed (owner decisions in 1.11) |
 | [2. API contract](architecture/02-api-contract.md) | M1.2 | agreed |
-| [3. AI review flow](architecture/03-review-flow.md) | M1.3 | proposed; owner decisions pending |
+| [3. AI review flow](architecture/03-review-flow.md) | M1.3 | agreed (owner decisions in 3.13) |
 | [4. Content format](architecture/04-content-format.md) | M1.4 | agreed |
 | [5. Client architecture](architecture/05-client.md) | M1.5 | agreed |
 | [6. Versions and configuration](architecture/06-versions-config.md) | M1.6 | agreed |

@@ -1,6 +1,6 @@
 # 0021: AI review flow: turn protocol, prompt bundle, summary scoring, template versions
 
-- **Status**: Proposed. The owner decided most points on 2026-12-28; decisions 2, 13, 16 and 17 are still open
+- **Status**: Accepted (2026-12-28)
 - **Date**: 2026-12-27
 
 ## Context
@@ -13,7 +13,7 @@ The forces:
 - **Comparable reviews,** whichever executor runs them.
 - **A summary that can be trusted to be well-formed,** even when the candidate tries to inject instructions.
 
-## Decision (recommended)
+## Decision
 The numbers refer to the decisions in [§3.13](../architecture/03-review-flow.md#313-decisions).
 1. **The turn order:**
    - Question turns alternate strictly, reviewer first, with the kinds `opening`, `follow_up` and `summary`.
@@ -29,7 +29,7 @@ The numbers refer to the decisions in [§3.13](../architecture/03-review-flow.md
    - ask about risks, not solutions, and never name techniques from the reference solutions;
    - accept alternatives only on arguments that address the risk;
    - answer task questions only from the task text;
-   - the scores judge the written solution, and the discussion never lowers them (2);
+   - the scores judge only the written solution: the discussion never lowers or raises them (2);
    - a "Perfectly made" badge for a solution that was correct without help, derived from the stored scores (16);
    - the scale is absolute (3).
 4. **The summary is JSON, evidence first:**

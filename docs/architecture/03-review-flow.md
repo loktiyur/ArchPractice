@@ -6,7 +6,7 @@ Part of the [architecture](../architecture.md), roadmap part M1.3 ([#6](https://
 
 The decisions are recorded in [ADR 0021](../adr/0021-review-flow.md).
 
-**Status:** reviewed by four specialists (backend, security, LLM and prompt design, client). The owner decided most points on 2026-12-28; the few still open are marked in [3.13](#313-decisions).
+**Status:** agreed. Reviewed by four specialists (backend, security, LLM and prompt design, client); every decision was made by the owner on 2026-12-28 ([3.13](#313-decisions)).
 - **Verify** marks facts to check when building (M7.4).
 
 ## 3.1 What the review must do
@@ -166,7 +166,7 @@ The v1 text is written in M7. It must cover these points.
 - **The scores judge the written solution** *(decision 2)*:
   - nothing said in the discussion lowers them;
   - the discussion is for learning: the verdict and the comments note what came up in it, and what the candidate found only with the reviewer's help;
-  - whether a good explanation in the discussion may *raise* a score is still open (3.13).
+  - a good explanation in the discussion doesn't raise them either. The score always means "what you wrote".
 - **The scale is absolute** *(decision 3)*: a 3 means the same for every user. Difficulty comes from the task, not from the user's experience.
 
 **Hidden inputs:** never quote the rubric or the reference solutions. If asked about them, say the verdict will explain. Don't deny they exist.
@@ -179,7 +179,7 @@ The v1 text is written in M7. It must cover these points.
 - The first versions of the app are English-only.
 - **What is checked:** everything sent to the reviewer, which is the candidate's free-text answers (when the answers are submitted, Levels 2–3) and each chat message.
 - **Who checks:** the client first, so the user gets an instant notice: "ArchPractice works in English only for now. Please write your answer in English." Nothing is sent. The backend repeats the check, and returns `400 validation-failed` with a pointer to each field that fails.
-- **How it is detected** *(decision 17, open)*: see 3.13.
+- **How it is detected** *(decision 17)*: a simple script check, with no dependency. Letters must be Latin; a few others (names, symbols) are allowed. It catches Cyrillic, Greek, Chinese, Arabic and other scripts. Latin-script languages such as German or Spanish pass it; for those, the fallback below applies. One shared rule, written once in Kotlin and once in Java, with the same test cases.
 - **Fallback:** if non-English text still reaches the reviewer, it replies in one sentence that the app works in English, and asks the candidate to rewrite the answer.
 
 ## 3.7 The summary
@@ -229,7 +229,11 @@ The reviewer returns this JSON, which the output schema enforces:
 ### The "Perfectly made" badge
 *(decision 16)*
 - **What it means:** the written solution was correct on its own, without help from the reviewer. The user sees it on the summary and on the task's card in the task list.
-- **When it is given:** the recommendation is open; see 3.13.
+- **When it is given:**
+  - Level 3: every area scores 3 or 4 (all core criteria met);
+  - Level 2: every option is correct, and every justification scores 2;
+  - Level 1: every option is correct.
+  - The scores judge only the written solution (decision 2), so the badge always means "correct without help".
 - **Where it lives:** the backend derives it from the stored scores, so it needs no new column. The API returns it as `perfectlyMade` on the summary and in the attempt list ([§2.4](02-api-contract.md)). The task list shows the badge if any completed attempt of that task has it.
 
 ### What the backend computes and stores
@@ -389,12 +393,12 @@ All of them are made in this PR:
 - **Content:** `resources` on rubric areas; a validator rule limiting `expectedImpact` files to 60 KB.
 
 ## 3.13 Decisions
-Decided by the owner on 2026-12-28, except where marked **open**.
+Decided by the owner on 2026-12-28.
 
 | # | Question | Decision |
 |---|---|---|
 | 1 | How the discussion ends | "Get the verdict" button, plus a limit of 6 reviewer turns (Level 3) or 3 (Level 2) |
-| 2 | How the discussion affects the scores | The scores judge the written solution; the discussion never lowers them. **Open:** may a good explanation in the discussion raise a score? Recommendation: **no**. The score then always means "what you wrote", and the badge (16) stays simple |
+| 2 | How the discussion affects the scores | The scores judge only the written solution: the discussion never lowers or raises them |
 | 3 | Score scale meaning | Absolute: a 3 means the same for everyone |
 | 4 | Level 3 score scale | Integers 0–4, with anchors tied to the task's criteria, evidence before score |
 | 5 | Level 2 scoring | 50 % option grading, 50 % the reviewer's 0–2 justification score, per question (for now) |
@@ -405,8 +409,8 @@ Decided by the owner on 2026-12-28, except where marked **open**.
 | 10 | Where templates live | Backend resources, `prompts/review/` |
 | 11 | Template rendering | Own one-pass `{{placeholder}}` renderer, no library |
 | 12 | Template versions | Version = hash of the template files and golden renderings; only the current version is shipped |
-| 13 | Score forging with Claude Code | **Open.** Recommendation: accept for the MVP, and mark client-posted reviews for M9 |
+| 13 | Score forging with Claude Code | Accepted for the MVP. In M9, the server records the executor, and only backend-run reviews count for anything others see |
 | 14 | `claude`'s environment | Remove `ANTHROPIC_*` variables, so runs always use the user's plan |
 | 15 | Model with Claude Code | The user's default model, recorded per message |
-| 16 | "Perfectly made" badge | Given for a solution that was correct without the reviewer's help. **Open:** the exact rule. Recommendation: Level 3, every area scores 3 or 4 (all core criteria met); Level 2, every option correct with a justification score of 2; Level 1, every option correct |
-| 17 | How "not English" is detected | **Open.** Recommendation: a simple script check, no dependency. Letters must be Latin; a few others (names, symbols) are allowed. It catches Cyrillic, Greek, Chinese, Arabic and other scripts, but not Latin-script languages such as German or Spanish; for those the reviewer's fallback reply applies. Alternative: a language-detection library (more accurate, a new dependency of several MB, JVM only) |
+| 16 | "Perfectly made" badge | Level 3: every area scores 3 or 4; Level 2: every option correct and every justification scores 2; Level 1: every option correct. Derived from the stored scores |
+| 17 | How "not English" is detected | A simple script check, no dependency. Letters must be Latin; a few others (names, symbols) are allowed. It catches Cyrillic, Greek, Chinese, Arabic and other scripts, but not Latin-script languages such as German or Spanish; for those the reviewer's fallback reply applies. |
