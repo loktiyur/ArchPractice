@@ -14,6 +14,11 @@ coroutines = "1.11.0"
 # --- M2.1 (desktop) adds its libraries below this line ---
 
 # --- M2.2 (backend) adds its libraries below this line ---
+# Boot's BOM, used as a Gradle platform; the starters below take their versions from it.
+spring-boot-dependencies = { module = "org.springframework.boot:spring-boot-dependencies", version.ref = "spring-boot" }
+spring-boot-starter-webmvc = { module = "org.springframework.boot:spring-boot-starter-webmvc" }
+spring-boot-starter-actuator = { module = "org.springframework.boot:spring-boot-starter-actuator" }
+spring-boot-starter-test = { module = "org.springframework.boot:spring-boot-starter-test" }
 
 [plugins]
 spring-boot = { id = "org.springframework.boot", version.ref = "spring-boot" }

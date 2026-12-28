@@ -1,0 +1,27 @@
+# M2.2 spike. One file, no profiles (the real backend gets local/test/hosted, §6.2).
+spring:
+  application:
+    name: archpractice-spike-backend
+  threads:
+    virtual:
+      enabled: true
+  lifecycle:
+    # Graceful shutdown would otherwise wait up to 30 s for open SSE streams.
+    timeout-per-shutdown-phase: 2s
+  main:
+    banner-mode: off
+
+server:
+  address: 127.0.0.1
+  port: 0
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
+
+archpractice:
+  token: ${ARCHPRACTICE_TOKEN:}
+  handshake-file: ${ARCHPRACTICE_HANDSHAKE_FILE:}
+  parent-pid: ${ARCHPRACTICE_PARENT_PID:}
