@@ -28,7 +28,7 @@ Spring profiles, one active at a time. Everything not listed is the same in all 
 | Prompt/answer logging | off | off | off |
 
 Rules:
-- `hosted` fails at startup if the dev user or the launch-token mode is enabled. A wrong profile must not give anonymous access.
+- `hosted` refuses to start until real authentication exists (M9.4), whatever else is set; after that, it fails at startup if the dev user or the launch-token mode is enabled. A missing or unknown profile also refuses to start. A wrong profile must not give anonymous access ([ADR 0022](../adr/0022-spike-build-runtime-rules.md)).
 - The profile is set by `SPRING_PROFILES_ACTIVE`. The launcher sets `local`; tests set `test`; the container sets `hosted`.
 - Defaults live in `application.yml`; each profile has a small `application-<profile>.yml`. No secrets in any of them.
 

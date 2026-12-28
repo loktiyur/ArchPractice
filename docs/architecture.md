@@ -109,7 +109,7 @@ erDiagram
 | `created_at` | `timestamptz` | not null, set by the database |
 
 - **Minimal on purpose:** nothing on a user can be edited before accounts exist, so there's no `version` or `updated_at` yet. M9 adds what accounts need.
-- **The default development user** is created by the first migration, with a fixed, documented UUID.
+- **The default development user** has a fixed, documented UUID. It is inserted at startup in the `local` and `test` profiles only, not by a migration ([ADR 0022](adr/0022-spike-build-runtime-rules.md)), so `hosted` never has it.
   - The current-user provider that always returns this user is active **only in the `local` profile**.
   - The hosted profile (M9) uses real authentication, and the dev user is never accepted there.
 - **M9 adds the account fields** (e.g. `email`) and a `user_identity` table (`user_id`, `provider`, `subject`, unique on `provider` + `subject`), defined by the authentication ADR (M9.1).
@@ -334,7 +334,7 @@ There are no GIN indexes on `jsonb` columns: we never search inside the answers.
 
 ### 1.9 Migrations (Flyway, one history)
 Each table is created in the milestone that first needs it.
-- **`V1__identity_baseline.sql`** (M4.1): the `set_updated_at()` function, `app_user`, and the default development user.
+- **`V1__identity_baseline.sql`** (M4.1): the `set_updated_at()` function and `app_user`. The development user is not in a migration (see 1.3).
 - **`V2__exercise_attempts.sql`** (M5.1): `attempt`, `attempt_summary`.
 - **`V3__review_sessions.sql`** (M7.1): `review_session`, `review_message`.
 

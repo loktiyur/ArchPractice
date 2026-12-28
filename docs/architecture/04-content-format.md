@@ -176,7 +176,7 @@ areas:
 - **To stop using a task or a question, mark it `retired: true`** (owner decision). It stays in the file, isn't offered to new attempts, and existing attempts still resolve their IDs. Options and twists can't be retired; a wrong option is fixed by editing its text, and a twist is replaced by a new one with a new `id`.
   - **Retired task:** `GET /tasks` hides it; `GET /tasks/{id}` still serves it, for existing attempts; `POST /attempts` rejects it with `unknown-task`.
   - **Retired question:** not shown in new attempts. How grading treats it in an in-progress attempt is set in M5.3.
-- **Enforcement: one CI test.** It reads the content as it is on `origin/main` (`git show`), extracts every published ID, and fails if any of them is missing from the PR's content, unless it is marked `retired`. No ID list is kept in the repository. The details (fetching `origin/main` in the CI checkout) are part of M4.2.
+- **Enforcement: one CI test.** It reads the content as it is on `origin/main` (`git show`), extracts every published ID, and fails if any of them is missing from the PR's content, unless it is marked `retired`. No ID list is kept in the repository. The details (fetching `origin/main` in the CI checkout) are part of M4.8.
 
 ## 4.9 Codebase snapshots
 A snapshot is **a plain folder of files plus a small manifest**. No archive, no git history: the viewer shows exactly what is in `files/`.
@@ -252,8 +252,8 @@ Recorded as `task_content_hash` on attempts, summaries and review sessions ([§1
   4. Hash all the lines with SHA-256.
 - **Format:** `sha256:<64 hex chars>`. The prefix allows a change of algorithm later without ambiguity.
 - **Raw bytes, not parsed YAML:** simple and deterministic. A comment or whitespace edit also changes the hash, which is acceptable: it only marks a new content version.
-- **Line endings:** files are hashed as stored. A `.gitattributes` rule, `* text=auto eol=lf`, keeps the bytes identical on every OS (added in M4.2).
-- **Where it's computed:** once, at backend startup, from the files the `content` module has just loaded. Nothing is precomputed at build time. (Listing resource folders inside a JAR is awkward; how the loader finds the files is part of M4.3, **verify**.)
+- **Line endings:** files are hashed as stored. A `.gitattributes` rule, `* text=auto eol=lf`, keeps the bytes identical on every OS (added in M3.1).
+- **Where it's computed:** once, at backend startup, from the files the `content` module has just loaded. Nothing is precomputed at build time. (Listing resource folders inside a JAR is awkward; how the loader finds the files is part of M4.5, **verify**.)
 - **When content changes during an attempt:** the backend only has the current content. The attempt keeps going against it (stable IDs make the answers map), and the summary records the hash actually used ([§1.3](../architecture.md#attempt_summary-module-exercise)).
 
 ## 4.12 Examples
